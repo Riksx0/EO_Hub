@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, from, of } from 'rxjs';
+import { Observable, from, of, forkJoin } from 'rxjs';
 import { map, catchError, switchMap } from 'rxjs/operators';
 import { UserProfile, StoredUser } from '../models/eve-market.model';
+import { EveMarketService } from './eve-market.service';
 
 @Injectable({
   providedIn: 'root'
@@ -13,7 +14,7 @@ export class AuthService {
   private readonly USERS_DB_KEY = 'eve_users_db';
   private readonly SESSION_KEY = 'eve_active_session';
 
-  constructor(private http: HttpClient, private router: Router) {}
+  constructor(private http: HttpClient, private router: Router, private marketService: EveMarketService) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
   // UTILIDADES
@@ -45,19 +46,95 @@ export class AuthService {
 
   /** Construye la URL del portrait usando el proxy Cloudflare (wsrv.nl) */
   private buildPortraitUrl(characterId?: number, username?: string): string {
-    if (characterId) {
+    if (characterId && characterId > 10000) {
       return `https://wsrv.nl/?url=images.evetech.net/characters/${characterId}/portrait&w=256&h=256`;
     }
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(username || 'Pilot')}&background=0284c7&color=ffffff&size=256&bold=true`;
+  }
+
+  /** Consulta a la API de ESI de EVE Online para obtener el ID real del personaje a partir de su nombre */
+  getEveCharacterId(username: string): Observable<number | undefined> {
+    return this.http.post<any>(this.ESI_IDS_URL, [username]).pipe(
+      map(res => {
+        if (res && res.characters && res.characters.length > 0) {
+          return res.characters[0].id;
+        }
+        return undefined;
+      }),
+      catchError(() => of(undefined))
+    );
+  }
+
+  /** Obtiene datos de Corporación, Alianza y Security Status desde la API de ESI */
+  fetchCharacterDetails(characterId: number): Observable<{
+    corporation?: string;
+    corporationId?: number;
+    corporationLogoUrl?: string;
+    alliance?: string;
+    allianceId?: number;
+    allianceLogoUrl?: string;
+    securityStatus?: number;
+  }> {
+    return this.http.get<any>(`https://esi.evetech.net/latest/characters/${characterId}/?datasource=tranquility`).pipe(
+      switchMap(charInfo => {
+        const secStatus = charInfo.security_status !== undefined ? Number(charInfo.security_status.toFixed(1)) : 5.0;
+        const corpId = charInfo.corporation_id;
+        const allianceId = charInfo.alliance_id;
+
+        const corp$ = corpId
+          ? this.http.get<any>(`https://esi.evetech.net/latest/corporations/${corpId}/?datasource=tranquility`).pipe(
+              map(c => ({ name: c.name as string, id: corpId })),
+              catchError(() => of(undefined))
+            )
+          : of(undefined);
+
+        const alliance$ = allianceId
+          ? this.http.get<any>(`https://esi.evetech.net/latest/alliances/${allianceId}/?datasource=tranquility`).pipe(
+              map(a => ({ name: a.name as string, id: allianceId })),
+              catchError(() => of(undefined))
+            )
+          : of(undefined);
+
+        return forkJoin([corp$, alliance$]).pipe(
+          map(([corp, alliance]) => {
+            return {
+              securityStatus: secStatus,
+              corporation: corp?.name,
+              corporationId: corp?.id,
+              corporationLogoUrl: corp?.id ? `https://wsrv.nl/?url=images.evetech.net/corporations/${corp.id}/logo&w=64&h=64` : undefined,
+              alliance: alliance?.name,
+              allianceId: alliance?.id,
+              allianceLogoUrl: alliance?.id ? `https://wsrv.nl/?url=images.evetech.net/alliances/${alliance.id}/logo&w=64&h=64` : undefined,
+            };
+          })
+        );
+      }),
+      catchError(() => of({}))
+    );
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
   // REGISTRO
   // ─────────────────────────────────────────────────────────────────────────────
 
-  // ⚠️ IMPORTANTE: Cambia esta URL por la que te dio Railway (ej: https://tu-app.up.railway.app/api-backend)
   // o tu IP local para probar en XAMPP (ej: http://<LAN-IP>/api-backend)
-  private readonly API_URL = 'http://localhost/api';
+  get API_URL(): string {
+    const ip = this.getServerIp();
+    return `http://${ip}/api`;
+  }
+
+  getServerIp(): string {
+    return localStorage.getItem('server_ip') || 'localhost';
+  }
+
+  setServerIp(ip: string): void {
+    if (ip) {
+      localStorage.setItem('server_ip', ip);
+    } else {
+      localStorage.removeItem('server_ip');
+    }
+  }
+
 
   /**
    * Registra un nuevo usuario en la base de datos PHP:
@@ -107,21 +184,43 @@ export class AuthService {
     const payload = { username: trimmedUser, password: password };
 
     return this.http.post<any>(`${this.API_URL}/login.php`, payload).pipe(
-      map(res => {
+      switchMap(res => {
         if (res.status === 'success' && res.user) {
-          const userProfile: UserProfile = {
-            username: res.user.username || trimmedUser,
-            characterId: res.user.id,
-            portraitUrl: this.buildPortraitUrl(undefined, trimmedUser),
-            corporation: 'Piloto Independiente',
-            securityStatus: 5.0
-          };
-          
-          // Guardar sesión localmente (solo la sesión, no la base de datos de usuarios)
-          sessionStorage.setItem(this.SESSION_KEY, JSON.stringify(userProfile));
-          return { success: true, user: userProfile, message: 'Login exitoso.' };
+          return this.getEveCharacterId(trimmedUser).pipe(
+            switchMap(charId => {
+              if (charId) {
+                return this.fetchCharacterDetails(charId).pipe(
+                  map(details => {
+                    const userProfile: UserProfile = {
+                      username: res.user.username || trimmedUser,
+                      characterId: charId,
+                      portraitUrl: this.buildPortraitUrl(charId, trimmedUser),
+                      corporation: details.corporation,
+                      corporationId: details.corporationId,
+                      corporationLogoUrl: details.corporationLogoUrl,
+                      alliance: details.alliance,
+                      allianceId: details.allianceId,
+                      allianceLogoUrl: details.allianceLogoUrl,
+                      securityStatus: details.securityStatus ?? 5.0
+                    };
+                    sessionStorage.setItem(this.SESSION_KEY, JSON.stringify(userProfile));
+                    return { success: true, user: userProfile, message: 'Login exitoso.' };
+                  })
+                );
+              } else {
+                const userProfile: UserProfile = {
+                  username: res.user.username || trimmedUser,
+                  portraitUrl: this.buildPortraitUrl(undefined, trimmedUser),
+                  corporation: 'Piloto Independiente',
+                  securityStatus: 5.0
+                };
+                sessionStorage.setItem(this.SESSION_KEY, JSON.stringify(userProfile));
+                return of({ success: true, user: userProfile, message: 'Login exitoso.' });
+              }
+            })
+          );
         }
-        return { success: false, message: res.message || 'Credenciales incorrectas.' };
+        return of({ success: false, message: res.message || 'Credenciales incorrectas.' });
       }),
       catchError(err => {
         console.error('Error en login PHP:', err);
@@ -134,9 +233,20 @@ export class AuthService {
   // SESIÓN
   // ─────────────────────────────────────────────────────────────────────────────
 
-  /** Cierra sesión: borra sessionStorage pero NO los datos de usuarios ni favoritos */
+  /** Cierra sesión: elimina la sesión y limpia datos del usuario */
   logout(): void {
+    // obtener nombre de usuario actual para limpiar datos locales
+    const username = this.getCurrentUsername();
+    // eliminar sesión del storage
     sessionStorage.removeItem(this.SESSION_KEY);
+    // limpiar favoritos y analyzer del usuario actual en localStorage
+    if (username) {
+      localStorage.removeItem(`eve_favorites_${username}`);
+      localStorage.removeItem(`eve_analyzer_${username}`);
+    }
+    // resetear estado interno del market service
+    this.marketService.clearUserData();
+    // redirigir a login
     this.router.navigate(['/login']);
   }
 
@@ -151,10 +261,10 @@ export class AuthService {
       const raw = sessionStorage.getItem(this.SESSION_KEY);
       if (!raw) return null;
       const user: UserProfile = JSON.parse(raw);
-      // Sanear portrait URL por si hay sesiones viejas con URL bloqueada
-      if (user.characterId) {
-        user.portraitUrl = this.buildPortraitUrl(user.characterId, user.username);
+      if (user.characterId && user.characterId <= 10000) {
+        delete user.characterId;
       }
+      user.portraitUrl = this.buildPortraitUrl(user.characterId, user.username);
       return user;
     } catch {
       return null;
