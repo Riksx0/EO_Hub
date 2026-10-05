@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline } from 'ionicons/icons';
+import { personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline, peopleOutline } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { EveMarketService } from '../services/eve-market.service';
 
@@ -17,7 +17,7 @@ export class TabsPage {
     private authService: AuthService,
     private marketService: EveMarketService
   ) {
-    addIcons({ personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline });
+    addIcons({ personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline, peopleOutline });
   }
 
   logout() {

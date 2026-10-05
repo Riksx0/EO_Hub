@@ -192,6 +192,7 @@ export class AuthService {
                 return this.fetchCharacterDetails(charId).pipe(
                   map(details => {
                     const userProfile: UserProfile = {
+                      app_user_id: res.user.id ? Number(res.user.id) : undefined,
                       username: res.user.username || trimmedUser,
                       characterId: charId,
                       portraitUrl: this.buildPortraitUrl(charId, trimmedUser),
@@ -209,6 +210,7 @@ export class AuthService {
                 );
               } else {
                 const userProfile: UserProfile = {
+                  app_user_id: res.user.id ? Number(res.user.id) : undefined,
                   username: res.user.username || trimmedUser,
                   portraitUrl: this.buildPortraitUrl(undefined, trimmedUser),
                   corporation: 'Piloto Independiente',
