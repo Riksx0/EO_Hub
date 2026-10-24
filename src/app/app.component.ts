@@ -1,6 +1,5 @@
 import { Component, inject } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { App } from '@capacitor/app';
 import { SqliteService } from './core/db/sqlite.service';
 import { AuthService } from './services/auth.service';

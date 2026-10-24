@@ -339,12 +339,15 @@ Búsqueda:
 
 ### Fase 4 — Limpieza y hardening (≈ 1 sesión)
 - [x] ~~Borrar `api-backend/`~~ (adelantado y hecho el 2026-10-23).
-- [ ] Borrar `PhotoService`, plugins de cámara/filesystem, `explore-container` si no se usa.
-- [ ] `network_security_config` solo para dev (el `usesCleartextTraffic` que agregué queda **solo en debug**).
-- [ ] Revisar `capacitor.config.ts`: `androidScheme`, `allowMixedContent: false`, `webContentsDebuggingEnabled: false`
-      en release.
-- [ ] Versión semántica + `versionCode` automático.
-- [ ] Tests: unitarios de repositorios (con mocks) y un smoke test manual en device.
+- [x] Borrar `PhotoService`, plugins de cámara/filesystem, `explore-container` si no se usa.
+      (Se fueron también preferences/haptics/keyboard/status-bar/splash-screen, `pwa-elements` y `axios`.)
+- [x] `network_security_config` solo para dev (el `usesCleartextTraffic` que agregué queda **solo en debug**).
+      (Ahora es reemplazo de recurso: `main` prohíbe cleartext y `debug` lo permite.)
+- [x] Revisar `capacitor.config.ts`: `androidScheme`, `allowMixedContent: false`, `webContentsDebuggingEnabled: false`
+      en release. (`webContentsDebuggingEnabled` se deja en el default: ya es true solo en debug / false en release.)
+- [x] Versión semántica + `versionCode` automático. (`package.json` es la fuente; `npm version` + Gradle.)
+- [x] Tests: unitarios de repositorios (con mocks) y un smoke test manual en device.
+      (49 tests de datos + 6 de páginas; smoke test en el RMX5090 con `install -r`.)
 
 ### Fase 5 — Play Store (≈ 1 sesión + esperas)
 - [ ] Icono adaptativo, splash, nombre, screenshots, descripción (ES/EN).
@@ -395,6 +398,6 @@ Búsqueda:
 
 ## 9. Próximo paso propuesto
 
-Fase 3: volcar el SDE a SQLite en build (tipos, grupos, categorías, nombres) y hacer el mercado offline-first con la
-caché de precios/historial. Antes, validar en el celular el login real y la persistencia de favoritos (ver
+Hardening de la Fase 3 (reintentos con backoff, `Expires`/`X-ESI-Error-Limit-Remain`, `User-Agent` propio y caché
+opcional de iconos) y después la Fase 5 (Play Store). Antes, la pasada visual de favoritos/analyzer (ver
 `docs/HANDOFF.md` §0).

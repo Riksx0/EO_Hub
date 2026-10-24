@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Solo para builds de debug: permite que la WebView cargue el dev server
-     de Angular por HTTP (live reload) sin el bloqueo de cleartext.
-     Las builds de release no incluyen este manifest. -->
+     de Angular por HTTP (live reload). El cleartext se habilita con
+     `src/debug/res/xml/network_security_config.xml`; las builds de release
+     usan el de `src/main/res/xml`, que lo prohíbe. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:usesCleartextTraffic="true" />
 </manifest>

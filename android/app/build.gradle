@@ -1,5 +1,16 @@
 apply plugin: 'com.android.application'
 
+// La versión de la app sale de package.json (única fuente de verdad).
+// Para publicar: `npm version patch|minor|major` y después compilar.
+// versionCode = major*1000000 + minor*1000 + patch  (1.2.3 -> 1002003), siempre creciente.
+def appPackage = new groovy.json.JsonSlurper().parseText(file('../../package.json').text)
+def appVersion = appPackage.version.toString()
+def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
+def appVersionCode =
+    versionParts[0] * 1000000 +
+    (versionParts.size() > 1 ? versionParts[1] : 0) * 1000 +
+    (versionParts.size() > 2 ? versionParts[2] : 0)
+
 android {
     namespace = "io.github.riksx.eomanager"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +18,8 @@ android {
         applicationId "io.github.riksx.eomanager"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release: todo el tráfico va por TLS. ESI (esi.evetech.net) y el SSO de EVE
+     usan HTTPS, así que no hace falta ninguna excepción de cleartext. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

@@ -3,19 +3,21 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-24 (Fases 0–3 cerradas y verificadas en el celular; falta el hardening de la Fase 3 y la Fase 4).
+Última actualización: 2026-10-24 (Fases 0–4 cerradas; falta el hardening de mercado de la Fase 3 y la Fase 5).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Fase 3 — catálogo SDE y mercado offline-first: ✅ hecho y verificado en el celular.** El catálogo son
-   19.720 tipos con buscador real; el mercado muestra el precio real de ESI (Jita 4-4 o promedio regional para PLEX),
-   cachea en SQLite y, sin red, reusa el último dato guardado con el aviso «Aplicación en modo Offline». Detalle en
-   «Cambios ya aplicados».
-2. **Hardening de la Fase 3 (siguiente)**: reintentos con backoff, respetar `Expires` / `X-ESI-Error-Limit-Remain`,
-   `User-Agent` propio vía `CapacitorHttp` y (opcional) caché de iconos/render en `filesystem`.
-3. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
+1. **Fase 4 — limpieza y hardening: ✅ hecha y verificada en el celular (2026-10-24).** Se borraron los plugins
+   muertos y el código del template, `network_security_config` quedó solo-dev, la versión sale de `package.json` y
+   hay 55 tests. Detalle en «Cambios ya aplicados».
+2. **Hardening de mercado (Fase 3), lo que sigue**: reintentos con backoff, respetar `Expires` /
+   `X-ESI-Error-Limit-Remain`, `User-Agent` propio vía `CapacitorHttp` y (opcional) caché de iconos/render en
+   `filesystem` (hoy no está: sin red los íconos no cargan, los precios sí).
+3. **Lint**: `npm run lint` falla con **119 errores preexistentes** (reglas nuevas de angular-eslint 22:
+   `prefer-inject`, `prefer-control-flow`, `no-explicit-any` y a11y en templates). No bloquea build ni tests.
+4. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
    a nivel SQL y el catálogo resuelve los nombres; falta la pasada visual completa.
 
 ### Protocolo de contexto (para no re-explicar nada)
@@ -83,6 +85,20 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
 
 ### Cambios ya aplicados
 
+- **Fase 4 — limpieza y hardening (2026-10-24)**: se borraron `PhotoService` (+ spec), `explore-container`,
+  `src/app/app.zip` y los plugins que solo existían por el template: `@capacitor/camera`, `filesystem`,
+  `preferences`, `haptics`, `keyboard`, `status-bar`, `splash-screen`, `@ionic/pwa-elements` y `axios`. Quedan
+  **5 plugins** (sqlite, secure-storage, app, browser, network) y el APK ya no pide permisos de cámara.
+  `AndroidManifest` usa `network_security_config` por build type (`main` prohíbe cleartext, `debug` lo permite con
+  reemplazo de recurso), `allowBackup=false` y se borró el `FileProvider`/`file_paths.xml` de la cámara.
+  `capacitor.config.ts` fija `androidScheme=https` y `allowMixedContent=false`; **no** fija
+  `webContentsDebuggingEnabled` porque el default de Capacitor ya es «true solo si el APK es debug» (fijarlo en
+  `false` rompía CDP en debug). La versión de la app sale de `package.json`
+  (`versionCode = major*1000000 + minor*1000 + patch`): `1.0.0` → `1000000`. Se agregaron **49 tests unitarios** de
+  los 7 repositorios + `SqliteService` y se arreglaron los 6 specs de páginas (55 en total, `npm run test:ci`).
+  `README.md` se reescribió para EO Hub. **Verificado en el RMX5090**: `assembleDebug` y `assembleRelease` OK;
+  `aapt2` muestra `versionCode=1000000`/`versionName=1.0.0`; el debug permite cleartext y el release lo prohíbe;
+  `install -r` conservó la sesión, la app abrió sin crash y refrescó el token solo.
 - **Fase 3 — mercado offline-first (2026-10-24, segunda mitad)**: `EveMarketService` ya no inventa precios. Pide las
   órdenes de **The Forge** paginando por `X-Pages` y usa el **sell mínimo / buy máximo de Jita 4-4** (estación
   `60003760`); si el ítem no tiene órdenes regionales (PLEX), usa el **promedio de 24 h** de `/markets/prices/`.
@@ -158,6 +174,17 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
   pueda cargar el dev server por HTTP durante el live reload. Release no lo incluye.
 - `docs/plan-local-sqlite.md` → el plan.
 
+### Tests unitarios
+
+```powershell
+# Karma necesita un Chromium; en esta máquina solo hay Edge (no Chrome)
+$env:CHROME_BIN='C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm run test:ci
+```
+
+55 tests: 49 de la capa de datos (7 repositorios + `SqliteService`, con un stub de SQLite, sin celular) y 6 de
+páginas. No necesitan el dispositivo ni el plugin nativo.
+
 ### Cómo levantar el live reload (2 terminales)
 
 ```powershell
@@ -220,15 +247,24 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
   sale de `/markets/prices/` (`average_price`, ~4,71 M); ese endpoint devuelve ~16k filas y se cachea en memoria 10 min.
   No usar `/markets/prices/` como precio principal de ítems que sí tienen órdenes: no es el sell/buy de Jita.
 - La caché de mercado **no se purga por vencimiento**: `expires_at` solo decide si hay que revalidar; las filas viejas
-  son justamente las que se muestran sin red. No llamar `deleteExpired()` desde el arranque.
+  son justamente las que se muestran sin red. No llamar a `deleteExpired()` desde el arranque.
+- **Karma no tiene Chrome en esta máquina**: hay que apuntar `CHROME_BIN` a
+  `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe` (funciona igual, es Chromium).
+- **Los specs de páginas tienen que stubear lo que toca SQLite** (`SqliteService`, `EveMarketService`,
+  `CatalogService`): en el navegador el plugin no existe y aparece
+  «The jeep-sqlite element is not present in the DOM». El stub compartido está en
+  `src/app/core/db/repositories/testing/sqlite-service.stub.ts`.
+- **`npm version patch|minor|major`** actualiza `package.json` + lock; Gradle lee ese archivo en cada build. No
+  editar `versionCode`/`versionName` a mano en `android/app/build.gradle`.
 
 ## 5. Deuda técnica conocida (a resolver en el plan)
 
 - **Hardening de mercado (Fase 3)**: faltan reintentos con backoff, respetar `Expires` /
   `X-ESI-Error-Limit-Remain` y mandar un `User-Agent` propio con `CapacitorHttp` (ESI lo pide).
-- `PhotoService` (+ camera/filesystem/pwa-elements) es código muerto del template: se elimina en Fase 4.
-- Falta el `<queries>` / `network_security_config` de release y revisar `capacitor.config.ts` antes de publicar
-  (Fase 4).
+- **Lint**: 119 errores preexistentes de angular-eslint 22 (`prefer-inject`, `prefer-control-flow`,
+  `no-explicit-any`, a11y en templates). `npm run build` y `npm run test:ci` pasan igual.
+- **`ios/` es el template viejo** (`io.ionic.demo.pg.cap.ng`) y `@capacitor/ios` sigue instalado. El proyecto es
+  Android-only: se puede borrar en una limpieza futura (no se tocó en Fase 4).
 - La caché de iconos/render (opcional en la Fase 3) no está: sin red, los iconos no cargan (los precios sí).
 
 ## 6. Detalle de la Fase 0

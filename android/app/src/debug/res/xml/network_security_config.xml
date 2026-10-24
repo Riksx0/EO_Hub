@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo debug: permite cleartext para que la WebView cargue el dev server de
+     Angular por HTTP durante el live reload. Este archivo reemplaza al de
+     `main/res/xml` únicamente en las builds de debug. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

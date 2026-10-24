@@ -14,7 +14,7 @@ favoritos, analyzer). Sin backend propio: PHP+MySQL ya se eliminó y todo persis
 | applicationId | `io.github.riksx.eomanager` |
 | Callback SSO | `eveauth-riksx-eohub://callback` |
 | Repo real | `D:\ProyectoFued` (master) |
-| Estado | Fase 3 verificada en device (catálogo SDE + mercado offline-first); falta hardening y Fase 4 |
+| Estado | Fases 0–4 verificadas en device; falta el hardening de mercado (Fase 3) y la Fase 5 (Play Store) |
 
 ## Fuente de verdad — leer por sección, nunca entero
 
@@ -61,6 +61,13 @@ cd android; .\gradlew assembleDebug; .\gradlew installDebug
 # live reload (solo si el usuario lo pide) — 2 terminales
 npx ng serve --host 0.0.0.0 --port 4200
 npx cap run android --live-reload --host <LAN-IP> --port 4200
+
+# tests unitarios (Karma; no hay Chrome: usar Edge como CHROME_BIN)
+$env:CHROME_BIN='C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm run test:ci
+
+# publicar versión nueva (Gradle lee package.json y calcula versionCode)
+npm version patch   # o minor / major; después: npx cap sync android + assembleRelease
 
 # catálogo del SDE (solo cuando CCP publica una build nueva)
 powershell -ExecutionPolicy Bypass -File scripts/extract-sde.ps1

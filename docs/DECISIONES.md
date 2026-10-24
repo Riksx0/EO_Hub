@@ -7,6 +7,24 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-24 — Fase 4 (limpieza y hardening)
+
+- **Se eliminan los plugins muertos del template** (`camera`, `filesystem`, `preferences`, `haptics`, `keyboard`,
+  `status-bar`, `splash-screen`, `@ionic/pwa-elements`) junto con `PhotoService`, `explore-container`, `app.zip` y
+  `axios`. Motivo: nada los usaba; quedan 5 plugins (sqlite, secure-storage, app, browser, network) y el APK pierde
+  los permisos de cámara.
+- **`versionName`/`versionCode` salen de `package.json`** (`npm version`), con
+  `versionCode = major*1000000 + minor*1000 + patch` (1.0.0 → 1000000). Motivo: una sola fuente de verdad y
+  versionCode siempre creciente para Play.
+- **`network_security_config` por build type**: `main` prohíbe cleartext y `debug` lo permite (reemplazo de
+  recurso), en vez de `usesCleartextTraffic` global. Además `allowBackup=false` y se borra el `FileProvider` de la
+  cámara. Motivo: release solo habla HTTPS con ESI/SSO y ya no hay cámara que justifique el provider.
+- **`webContentsDebuggingEnabled` queda sin fijar**: Capacitor usa `FLAG_DEBUGGABLE`, así que CDP sigue disponible
+  en debug y se apaga solo en release (fijarlo en `false` rompía la inspección del WebView en debug).
+  `allowMixedContent=false` y `androidScheme=https` quedan explícitos.
+- **Tests de repositorios con un stub de `SqliteService`** (sin plugin nativo) y specs de páginas con los servicios
+  que tocan la DB mockeados. Motivo: que Karma corra en Edge/ChromeHeadless aunque la app sea Android-only.
+
 ## 2026-10-24 — Fase 3 (mercado offline-first)
 
 - **Precio real = órdenes de Jita 4-4**: sell mínimo y buy máximo de la estación `60003760`, recorriendo todas las
