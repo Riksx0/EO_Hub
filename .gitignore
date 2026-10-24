@@ -33,3 +33,6 @@ npm-debug.log*
 
 # Stray Gradle cache (native build artifacts live under android/)
 /.gradle
+
+# SDE crudo (lo descarga scripts/extract-sde.ps1). El asset final sí se commitea.
+/tools/sde/

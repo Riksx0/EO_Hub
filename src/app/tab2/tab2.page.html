@@ -6,14 +6,22 @@
     <ion-searchbar
       [(ngModel)]="searchQuery"
       (ionInput)="onSearch($event)"
-      placeholder="Buscar naves, PLEX, minerales, munición..."
-      debounce="200"
+      placeholder="Buscar entre 19.720 ítems del SDE..."
+      debounce="250"
       class="eve-searchbar"
     ></ion-searchbar>
   </div>
 </ion-header>
 
 <ion-content [fullscreen]="true" class="eve-content">
+  <!-- Primera importación del catálogo (SDE) -->
+  <div class="catalog-loading" *ngIf="loadingCatalog">
+    <ion-spinner name="crescent" color="warning"></ion-spinner>
+    <p>{{ catalogLabel || 'Preparando catálogo…' }}</p>
+    <div class="catalog-progress"><span [style.width.%]="catalogProgress"></span></div>
+    <small>Se hace una sola vez ({{ catalogProgress }}%)</small>
+  </div>
+
   <!-- Detalle del Ítem Seleccionado (Tarjeta Flotante Superior) -->
   <div class="selected-item-section" *ngIf="selectedItem">
     <ion-card class="detail-card">
@@ -27,10 +35,6 @@
           <span class="type-id-tag">Type ID: {{ selectedItem.typeId }}</span>
         </div>
       </div>
-
-      <p class="item-description" *ngIf="selectedItem.description">
-        {{ selectedItem.description }}
-      </p>
 
       <div class="pricing-container" *ngIf="!loadingPrice; else loadingPriceTpl">
         <div class="market-hub-tag">
@@ -92,9 +96,10 @@
   <div class="search-results-section" *ngIf="searchQuery.trim() !== ''">
     <div class="section-title">
       <h3>Resultados de Búsqueda ({{ searchResults.length }})</h3>
+      <span class="sub-hint" *ngIf="searching">Buscando en el catálogo…</span>
     </div>
 
-    <div class="empty-search" *ngIf="searchResults.length === 0">
+    <div class="empty-search" *ngIf="!searching && searchResults.length === 0">
       <ion-icon name="search-outline"></ion-icon>
       <p>No se encontraron ítems que coincidan con "{{ searchQuery }}"</p>
     </div>
@@ -123,44 +128,63 @@
     </div>
   </div>
 
-  <!-- Menú de Categorías (Árbol de Mercado de EVE) -->
+  <!-- Menú de Categorías (árbol del SDE: categoría > grupo > tipos) -->
   <div class="market-tree-section" *ngIf="searchQuery.trim() === ''">
+    <div class="recent-searches" *ngIf="recentSearches.length > 0">
+      <span class="recent-label">Recientes:</span>
+      <ion-chip *ngFor="let q of recentSearches" (click)="useRecentSearch(q)">{{ q }}</ion-chip>
+    </div>
+
     <div class="section-title">
       <h3>Categorías del Mercado</h3>
-      <span class="sub-hint">Explora como en el cliente in-game</span>
+      <span class="sub-hint">Catálogo completo del SDE · elegí un grupo para ver los ítems</span>
     </div>
 
     <ion-accordion-group [multiple]="true" class="eve-accordions">
       <ion-accordion *ngFor="let cat of categories; let i = index" [value]="'cat-' + i">
         <ion-item slot="header" class="category-header-item">
-          <ion-icon [name]="cat.icon" slot="start" class="cat-icon"></ion-icon>
+          <ion-icon name="cube-outline" slot="start" class="cat-icon"></ion-icon>
           <ion-label class="cat-label">{{ cat.name }}</ion-label>
+          <ion-badge slot="end" color="medium">{{ cat.groups.length }}</ion-badge>
         </ion-item>
 
         <div slot="content" class="category-body">
           <div *ngFor="let grp of cat.groups" class="group-wrapper">
-            <div class="group-title">{{ grp.name }}</div>
+            <button type="button" class="group-title group-title-btn" (click)="toggleGroup(grp)">
+              <ion-icon [name]="grp.expanded ? 'chevron-down-outline' : 'chevron-forward-outline'"></ion-icon>
+              <span>{{ grp.name }}</span>
+            </button>
 
-            <div class="group-items-grid">
-              <div
-                *ngFor="let it of grp.items"
-                class="tree-item-card"
-                [class.selected]="selectedItem?.typeId === it.typeId"
-                (click)="selectItem(it)"
-              >
-                <div class="tree-item-avatar">
-                  <img [src]="'https://wsrv.nl/?url=https://images.evetech.net/types/' + it.typeId + '/icon?size=64&w=64'" [alt]="it.name" />
+            <div *ngIf="grp.expanded">
+              <div *ngIf="grp.loading" class="group-loading">
+                <ion-spinner name="crescent" color="warning"></ion-spinner>
+              </div>
+
+              <div class="group-items-grid" *ngIf="!grp.loading">
+                <div
+                  *ngFor="let it of grp.items"
+                  class="tree-item-card"
+                  [class.selected]="selectedItem?.typeId === it.typeId"
+                  (click)="selectItem(it)"
+                >
+                  <div class="tree-item-avatar">
+                    <img [src]="it.iconUrl" [alt]="it.name" />
+                  </div>
+                  <div class="tree-item-info">
+                    <span class="tree-item-name">{{ it.name }}</span>
+                  </div>
+                  <div class="tree-actions" (click)="$event.stopPropagation()">
+                    <button class="icon-toggle" (click)="toggleFavorite(it)" title="Favorito">
+                      <ion-icon [name]="isFavorite(it.typeId) ? 'star' : 'star-outline'" [class.active-fav]="isFavorite(it.typeId)"></ion-icon>
+                    </button>
+                    <button class="icon-toggle" (click)="toggleAnalyzer(it)" title="Analyzer">
+                      <ion-icon [name]="isInAnalyzer(it.typeId) ? 'trending-up' : 'trending-up-outline'" [class.active-ana]="isInAnalyzer(it.typeId)"></ion-icon>
+                    </button>
+                  </div>
                 </div>
-                <div class="tree-item-info">
-                  <span class="tree-item-name">{{ it.name }}</span>
-                </div>
-                <div class="tree-actions" (click)="$event.stopPropagation()">
-                  <button class="icon-toggle" (click)="toggleFavorite(it)" title="Favorito">
-                    <ion-icon [name]="isFavorite(it.typeId) ? 'star' : 'star-outline'" [class.active-fav]="isFavorite(it.typeId)"></ion-icon>
-                  </button>
-                  <button class="icon-toggle" (click)="toggleAnalyzer(it)" title="Analyzer">
-                    <ion-icon [name]="isInAnalyzer(it.typeId) ? 'trending-up' : 'trending-up-outline'" [class.active-ana]="isInAnalyzer(it.typeId)"></ion-icon>
-                  </button>
+
+                <div class="empty-search" *ngIf="grp.items.length === 0">
+                  <p>Sin ítems publicados en este grupo.</p>
                 </div>
               </div>
             </div>

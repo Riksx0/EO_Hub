@@ -5,7 +5,7 @@ import {
   SQLiteDBConnection,
   capSQLiteChanges,
 } from '@capacitor-community/sqlite';
-import { DB_NAME, SCHEMA_VERSION, SCHEMA_V1 } from './schema';
+import { DB_NAME, SCHEMA_VERSION, SCHEMA_V1, SCHEMA_V2 } from './schema';
 
 /**
  * Conexión de trabajo dentro de una transacción. `run`/`query` van con
@@ -109,7 +109,7 @@ export class SqliteService {
     return db;
   }
 
-  /** Aplica, en orden, las migraciones que falten. Hoy solo existe la v1. */
+  /** Aplica, en orden, las migraciones que falten. */
   private async migrate(db: SQLiteDBConnection): Promise<void> {
     const current = await this.readVersion(db);
     if (current >= SCHEMA_VERSION) {
@@ -119,8 +119,9 @@ export class SqliteService {
     if (current < 1) {
       await db.execute(SCHEMA_V1);
     }
-    // Próximas versiones:
-    // if (current < 2) { await db.execute(SCHEMA_V2); }
+    if (current < 2) {
+      await db.execute(SCHEMA_V2);
+    }
 
     const applied = await this.readVersion(db);
     if (applied !== SCHEMA_VERSION) {

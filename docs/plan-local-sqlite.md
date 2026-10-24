@@ -258,14 +258,18 @@ CREATE TABLE recent_searches (
 );
 ```
 
+> **Implementado (2026-10-24)**: ver `schema.ts` v2. No se guardan `description`, `published` ni `icon_url`
+> (el asset ya viene filtrado y el icono se arma con el type id); `sde_meta` usa la clave `sde_build`.
+
 Pipeline de build (script Node, **no** en runtime):
 
-1. `scripts/build-catalog.mjs` descarga el SDE (o lo lee de `tools/sde/`), filtra `published = 1` y arma
-   `src/assets/db/catalog-v<YYYYMMDD>.db`.
-2. Ese archivo se empaqueta en la app (~10–20 MB; el AAB lo comprime).
-3. En el primer arranque, `SqliteService` copia el asset a `Databases/` (el plugin tiene `copyFromJson`/`importFromJson`
-   o se copia el binario con `Filesystem`) y escribe `sde_meta.sde_version`.
-4. En cada release con SDE nuevo: se regenera el asset y, si cambió la versión, se reemplazan solo las tablas `sde_*`
+1. `scripts/extract-sde.ps1` descarga el zip del SDE a `tools/sde/` (ignorado por git) y extrae `types/groups/
+   categories/marketGroups.jsonl`.
+2. `scripts/build-catalog.mjs` filtra `published` + `marketGroupID` y arma `src/assets/catalog/catalog.jsonl`
+   (~2 MB) + `manifest.json` (build, release, counts).
+3. El asset se empaqueta en la app (el APK/AAB lo comprime) y `CatalogImportService` lo importa en el primer arranque
+   (una transacción, lotes de 300 filas) escribiendo `sde_meta.sde_build`. No se copia ningún `.db` aparte.
+4. En cada release con SDE nuevo: se regenera el asset y, si cambió el build, se borra y reinserta el catálogo
    (no toca datos del usuario).
 
 Búsqueda:
@@ -316,10 +320,11 @@ Búsqueda:
   token refrescado automáticamente. Sin XAMPP corriendo.
 
 ### Fase 3 — Catálogo completo + mercado offline-first (≈ 2–3 sesiones)
-- [ ] Script `scripts/build-catalog.mjs` + asset `catalog-v<YYYYMMDD>.db` desde el SDE (§5.1). Incluye el `sde_meta`.
-- [ ] Copia/import del catálogo en el primer arranque y reemplazo cuando cambie `sde_version`.
-- [ ] Buscador real: `GET /universe/ids` ya no se usa para el catálogo; query async con paginación + `recent_searches`.
-- [ ] Migrar `getAllItems()` / `searchItems()` (hoy síncronos sobre `MARKET_CATALOG`) a consultas SQLite; adaptar
+- [x] Script `scripts/build-catalog.mjs` + asset `catalog.jsonl` desde el SDE (§5.1). Incluye el `sde_meta`.
+      (Se usa un JSONL en `src/assets/catalog/`, no un `.db` aparte: ver DECISIONES 2026-10-24.)
+- [x] Copia/import del catálogo en el primer arranque y reemplazo cuando cambie `sde_version`.
+- [x] Buscador real: `GET /universe/ids` ya no se usa para el catálogo; query async con ranking + `recent_searches`.
+- [x] Migrar `getAllItems()` / `searchItems()` (hoy síncronos sobre `MARKET_CATALOG`) a consultas SQLite; adaptar
       `tab2` y `tab3`.
 - [ ] Cachear órdenes e historial en SQLite con TTL (3–15 min para precios, 24 h para historial).
 - [ ] **Eliminar los precios simulados** (`getFallbackPrice` + `generateSimulatedHistory`): mostrar el último dato

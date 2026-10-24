@@ -7,6 +7,22 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-24 — Fase 3 (catálogo)
+
+- **El SDE se importa a la misma DB (`eohub`), desde un asset JSONL, no como `.db` aparte.** Motivo: en Android el
+  plugin SQLite siempre usa `databases/` y no hay forma limpia de copiar un binario desde assets sin escribir un
+  plugin nativo; importar 19.720 filas en una transacción tarda **~2 s** y el APK comprime el JSONL (~2,1 MB).
+- **Solo se importan tipos `published` con `marketGroupID`** (19.720 de 53.289) y **sin descripciones**. Motivo: es el
+  universo que se puede comprar/vender; las descripciones son ~80 % del peso y la UI todavía no las muestra.
+- **Import idempotente y atómico**: se compara `sde_meta.sde_build` + cantidad de tipos y, si cambió, se borra e
+  inserta todo en una transacción (si falla, queda el catálogo anterior). Motivo: los updates de SDE no deben dejar la
+  DB a medias.
+- **Búsqueda con `LIKE '%q%'` y ranking exacto > prefijo > contiene**, sin FTS5. Motivo: 20k filas se escanean en
+  milisegundos y FTS5 no está garantizado en todos los Android (ya decidido en Fase 1).
+- **El árbol de la UI es categoría → grupo → tipos bajo demanda** (no market groups). Motivo: reusa la forma de la
+  pantalla actual y evita cargar 19.720 ítems de una; `market_groups` queda importado para una vista tipo cliente
+  in-game más adelante.
+
 ## 2026-10-23 — Fase 2
 
 - **SSO con PKCE contra EVE directo, sin backend.** `code_verifier`/`challenge` en `src/app/core/auth/pkce.ts`,

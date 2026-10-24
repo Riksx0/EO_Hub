@@ -14,7 +14,9 @@ import {
   IonIcon,
   IonCard,
   IonSpinner,
-  IonToast
+  IonToast,
+  IonChip,
+  IonBadge
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -24,6 +26,7 @@ import {
   trendingUp,
   trendingUpOutline,
   chevronForwardOutline,
+  chevronDownOutline,
   rocketOutline,
   diamondOutline,
   discOutline,
@@ -36,8 +39,23 @@ import {
 } from 'ionicons/icons';
 import { EveMarketService } from '../services/eve-market.service';
 import { AuthService } from '../services/auth.service';
-import { EveCategory, EveItem, MarketPrice } from '../models/eve-market.model';
+import { CatalogService } from '../core/catalog/catalog.service';
+import { EveItem, MarketPrice } from '../models/eve-market.model';
 import { Router } from '@angular/router';
+
+interface GroupNode {
+  groupId: number;
+  name: string;
+  items: EveItem[];
+  expanded: boolean;
+  loading: boolean;
+}
+
+interface CategoryNode {
+  categoryId: number;
+  name: string;
+  groups: GroupNode[];
+}
 
 @Component({
   selector: 'app-tab2',
@@ -59,23 +77,35 @@ import { Router } from '@angular/router';
     IonIcon,
     IonCard,
     IonSpinner,
-    IonToast
+    IonToast,
+    IonChip,
+    IonBadge
   ]
 })
 export class Tab2Page implements OnInit {
-  categories: EveCategory[] = [];
+  categories: CategoryNode[] = [];
   searchQuery: string = '';
   searchResults: EveItem[] = [];
+  recentSearches: string[] = [];
   selectedItem: EveItem | null = null;
   selectedPrice: MarketPrice | null = null;
   loadingPrice: boolean = false;
 
+  loadingCatalog: boolean = false;
+  catalogProgress: number = 0;
+  catalogLabel: string = '';
+  searching: boolean = false;
+
   toastMessage: string = '';
   showToast: boolean = false;
+
+  /** Evita que una búsqueda vieja pise a una más nueva. */
+  private searchToken = 0;
 
   constructor(
     private marketService: EveMarketService,
     private authService: AuthService,
+    private catalog: CatalogService,
     private router: Router,
     private cdr: ChangeDetectorRef
   ) {
@@ -86,6 +116,7 @@ export class Tab2Page implements OnInit {
       trendingUp,
       trendingUpOutline,
       chevronForwardOutline,
+      chevronDownOutline,
       rocketOutline,
       diamondOutline,
       discOutline,
@@ -100,12 +131,7 @@ export class Tab2Page implements OnInit {
 
   ngOnInit() {
     this.ensureUserData();
-    this.categories = this.marketService.getCategories();
-    // Seleccionar el primer ítem por defecto (PLEX) para visualización inicial
-    const all = this.marketService.getAllItems();
-    if (all.length > 0) {
-      this.selectItem(all[0]);
-    }
+    void this.initCatalog();
   }
 
   ionViewWillEnter() {
@@ -119,15 +145,104 @@ export class Tab2Page implements OnInit {
     }
   }
 
-  onSearch(event: any) {
+  /** Primera vez: importa el SDE (~20k tipos) y arma el árbol de categorías. */
+  private async initCatalog() {
+    this.loadingCatalog = true;
+    this.cdr.detectChanges();
+
+    try {
+      await this.catalog.ensureReady((percent, label) => {
+        this.catalogProgress = percent;
+        this.catalogLabel = label;
+        this.cdr.detectChanges();
+      });
+      const tree = await this.catalog.getCategoryTree();
+      this.categories = tree.map((category) => ({
+        categoryId: category.categoryId,
+        name: category.name,
+        groups: category.groups.map((group) => ({
+          groupId: group.groupId,
+          name: group.name,
+          items: [],
+          expanded: false,
+          loading: false,
+        })),
+      }));
+      this.recentSearches = await this.catalog.listRecentSearches();
+
+      if (!this.selectedItem) {
+        const plex = await this.catalog.getItem(44992);
+        if (plex) {
+          this.selectItem(plex);
+        }
+      }
+    } catch (error) {
+      console.error('[catalog] no se pudo cargar el catálogo', error);
+      this.displayToast('No se pudo cargar el catálogo local. Reabrí la app.');
+    } finally {
+      this.loadingCatalog = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  async onSearch(event: any) {
     const val = event.target.value || '';
     this.searchQuery = val;
+
+    const token = ++this.searchToken;
     if (val.trim() === '') {
       this.searchResults = [];
-    } else {
-      this.searchResults = this.marketService.searchItems(val);
+      this.searching = false;
+      this.cdr.detectChanges();
+      return;
     }
+
+    this.searching = true;
     this.cdr.detectChanges();
+
+    try {
+      const results = await this.marketService.searchItems(val, 60);
+      if (token !== this.searchToken) {
+        return;
+      }
+      this.searchResults = results;
+      if (results.length > 0) {
+        void this.catalog.addRecentSearch(val).then(async () => {
+          this.recentSearches = await this.catalog.listRecentSearches();
+        });
+      }
+    } finally {
+      if (token === this.searchToken) {
+        this.searching = false;
+        this.cdr.detectChanges();
+      }
+    }
+  }
+
+  useRecentSearch(query: string) {
+    this.searchQuery = query;
+    void this.onSearch({ target: { value: query } });
+  }
+
+  async toggleGroup(group: GroupNode) {
+    group.expanded = !group.expanded;
+    this.cdr.detectChanges();
+
+    if (!group.expanded || group.items.length > 0 || group.loading) {
+      return;
+    }
+
+    group.loading = true;
+    this.cdr.detectChanges();
+    try {
+      group.items = await this.catalog.getTypesByGroup(group.groupId);
+    } catch (error) {
+      console.error('[catalog] no se pudieron cargar los tipos del grupo', error);
+      group.expanded = false;
+    } finally {
+      group.loading = false;
+      this.cdr.detectChanges();
+    }
   }
 
   selectItem(item: EveItem) {

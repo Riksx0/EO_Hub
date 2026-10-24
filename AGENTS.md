@@ -14,7 +14,7 @@ favoritos, analyzer). Sin backend propio: PHP+MySQL ya se eliminó y todo persis
 | applicationId | `io.github.riksx.eomanager` |
 | Callback SSO | `eveauth-riksx-eohub://callback` |
 | Repo real | `D:\ProyectoFued` (master) |
-| Estado | Fase 2 completa en código; falta probar el login real y la Fase 3 (SDE) |
+| Estado | Fase 2 verificada en device; Fase 3 en curso (catálogo SDE listo, falta mercado offline-first) |
 
 ## Fuente de verdad — leer por sección, nunca entero
 
@@ -61,6 +61,10 @@ cd android; .\gradlew assembleDebug; .\gradlew installDebug
 # live reload (solo si el usuario lo pide) — 2 terminales
 npx ng serve --host 0.0.0.0 --port 4200
 npx cap run android --live-reload --host <LAN-IP> --port 4200
+
+# catálogo del SDE (solo cuando CCP publica una build nueva)
+powershell -ExecutionPolicy Bypass -File scripts/extract-sde.ps1
+node scripts/build-catalog.mjs --build <build> --release <fecha>
 ```
 
 ## Higiene de contexto

@@ -3,18 +3,18 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-23 (Fases 0, 1 y 2 en código; falta el login real en el celular y la prueba por UI).
+Última actualización: 2026-10-24 (Fases 0–2 cerradas y verificadas; Fase 3 a mitad: catálogo SDE listo, falta mercado offline-first).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Probar el login real en el celular**: tocar «ENTRAR CON EVE», autorizar con la cuenta de EVE, ver que vuelva a la
-   app y que al reabrirla (incluso sin red) siga adentro. El flujo está verificado hasta el token endpoint; lo que
-   falta es el canje con un `code` real (el resto se probó con un `code` falso y con `state` inválido).
-2. **Probar favoritos/analyzer desde la UI** (ya con sesión): agregar, matar la app, reabrir y ver que sigan.
-   La capa de datos ya está verificada a nivel SQL en el celular.
-3. **Fase 3**: SDE + mercado offline-first (ver plan §5.1 y §6).
+1. **Fase 3 — catálogo SDE: ✅ hecho y verificado en el celular** (19.720 tipos, buscador real, árbol
+   categoría → grupo → tipos, import de ~2 s en el primer arranque). Detalle en «Cambios ya aplicados».
+2. **Fase 3 — mercado offline-first (siguiente)**: cachear órdenes e historial en SQLite con TTL, eliminar
+   `getFallbackPrice()` / `generateSimulatedHistory()`, mostrar «actualizado hace X» y estado vacío sin red.
+3. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
+   a nivel SQL y el catálogo resuelve los nombres; falta la pasada visual completa.
 
 ### Protocolo de contexto (para no re-explicar nada)
 
@@ -81,6 +81,17 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
 
 ### Cambios ya aplicados
 
+- **Fase 3 — catálogo del SDE (2026-10-24, primera mitad)**: `scripts/extract-sde.ps1` descarga el SDE (build
+  **3646012**, 2026-10-23) y `scripts/build-catalog.mjs` genera `src/assets/catalog/catalog.jsonl` (2,1 MB) +
+  `manifest.json`: **19.720 tipos** publicados con market group, 815 grupos, 32 categorías y 2.055 market groups.
+  Esquema **v2** (`sde_meta`, `categories`, `groups`, `market_groups`, `types`, `recent_searches` + índices).
+  `CatalogImportService` importa el asset en una transacción (DELETE + INSERT por lotes de 300; **~2 s** medidos en
+  el RMX5090) y es idempotente por `sde_meta.sde_build` + cantidad de tipos. `CatalogRepository` / `CatalogService`
+  dan búsqueda (`LIKE` con ranking exacto > prefijo > contiene), `getItem/getItems`, árbol de categorías y tipos por
+  grupo. `tab2` ahora busca de verdad (60 resultados, búsquedas recientes) y navega categoría → grupo → tipos bajo
+  demanda; `tab3` resuelve el `typeId` del query param contra el catálogo. `MARKET_CATALOG` y `getAllItems()`
+  eliminados. **Verificado en el celular**: import de 1.945 ms, 19.720 filas, búsquedas «tritan»/«raven» con el
+  exacto primero, persistencia tras `force-stop` (no reimporta) y favoritos existentes resueltos por nombre.
 - **Fase 2 — login EVE SSO (PKCE) (2026-10-23)**: `src/app/core/auth/pkce.ts` (verifier/challenge/state) y
   `eve-sso.service.ts` (arma la URL de autorización, canjea el `code` y refresca contra `login.eveonline.com` usando
   **CapacitorHttp**, porque el endpoint de token no manda CORS a la WebView). `AuthService` se reescribió: `loginWithEve()`
@@ -94,7 +105,8 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
   **Verificado en el celular**: el deep link resuelve a `.MainActivity`; la URL de autorización devuelve HTTP 200
   («Log In»); un deep link con `state` correcto llega al token endpoint (EVE contesta HTTP 500 con un `code` falso y el
   error se muestra bien); con `state` inválido sale «Respuesta de EVE inválida (state no coincide)»; sin sesión la app
-  abre en `/login`. **Falta el login con una cuenta real.**
+  abre en `/login`. **Probado con una cuenta real (2026-10-23)**: el login completa y la sesión persiste al reabrir,
+  incluso en modo avión.
 - **Fase 1 — capa de datos (2026-10-23)**: `src/app/core/db/repositories/` con `UserRepository`,
   `CharacterRepository`, `FavoriteRepository`, `AnalyzerRepository`, `MarketCacheRepository` (precios + historial) y
   `SettingsRepository`; `src/app/core/auth/token-store.service.ts` envuelve SecureStorage
@@ -176,6 +188,14 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
   el scheme coincide con el registrado en el portal de EVE. Verificar con
   `adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d "eveauth-riksx-eohub://callback"`.
 - **`CapacitorHttp` y SecureStorage son nativos**: el login no se puede probar en `ng serve` ni en el navegador.
+- **SDE: usar la URL corta sin `/tranquility/`** (`https://developers.eveonline.com/static-data/eve-online-static-data-latest-jsonl.zip`).
+  Con el prefijo `/tranquility/eve-online-static-data-latest-...zip` responde **403**; el path versionado
+  (`/static-data/tranquility/eve-online-static-data-<build>-jsonl.zip`) sí sirve, pero un **HEAD da 404** aunque el GET
+  funcione (para ver el tamaño, GET con `Range: bytes=0-0` y leer `Content-Range`).
+- El zip del SDE pesa **~99 MB** y `types.jsonl` ~147 MB: van a `tools/sde/` (ignorado por git). El asset final
+  (`src/assets/catalog/`) pesa ~2 MB y sí se commitea; el APK lo comprime.
+- El primer arranque importa el catálogo **antes** de mostrar las pestañas (restoreSession → loadUserData → ensureReady):
+  son ~2 s en el RMX5090. Si se agranda, mover la importación a un worker o diferirla.
 
 ## 5. Deuda técnica conocida (a resolver en el plan)
 

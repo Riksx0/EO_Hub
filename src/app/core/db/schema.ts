@@ -9,7 +9,7 @@
  */
 
 export const DB_NAME = 'eohub';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_V1 = `
 PRAGMA foreign_keys = ON;
@@ -88,5 +88,65 @@ CREATE INDEX IF NOT EXISTS idx_favorites_user        ON favorites (user_id);
 CREATE INDEX IF NOT EXISTS idx_characters_user       ON characters (user_id);
 CREATE INDEX IF NOT EXISTS idx_price_history_type_date ON price_history (type_id, date);
 
-INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '${SCHEMA_VERSION}');
+INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '1');
+`;
+
+/**
+ * v2 — catálogo del SDE (ver plan §5.1). Se importa desde
+ * `src/assets/catalog/catalog.jsonl` en el primer arranque (o cuando cambia el build).
+ *
+ * - Sin `FOREIGN KEY`: el asset es generado y se inserta en bloque; las FKs solo
+ *   agregarían un orden de inserción frágil (market groups tiene padres).
+ * - `description` y `icon_url` no se guardan: la descripción es el 80 % del peso y el
+ *   icono se arma en runtime con el type id.
+ * - Solo se importan tipos `published` con `marketGroupID` (universo del mercado).
+ */
+export const SCHEMA_V2 = `
+CREATE TABLE IF NOT EXISTS sde_meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  category_id INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS groups (
+  group_id    INTEGER PRIMARY KEY,
+  category_id INTEGER,
+  name        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS market_groups (
+  market_group_id INTEGER PRIMARY KEY,
+  parent_id       INTEGER,
+  name            TEXT NOT NULL,
+  icon_id         INTEGER,
+  has_types       INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS types (
+  type_id         INTEGER PRIMARY KEY,
+  name            TEXT NOT NULL,
+  name_lower      TEXT NOT NULL,
+  group_id        INTEGER,
+  category_id     INTEGER,
+  market_group_id INTEGER,
+  volume          REAL,
+  packaged_volume REAL
+);
+
+CREATE TABLE IF NOT EXISTS recent_searches (
+  query       TEXT PRIMARY KEY,
+  searched_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_types_name_lower  ON types (name_lower);
+CREATE INDEX IF NOT EXISTS idx_types_group       ON types (group_id);
+CREATE INDEX IF NOT EXISTS idx_types_market      ON types (market_group_id);
+CREATE INDEX IF NOT EXISTS idx_groups_category   ON groups (category_id);
+CREATE INDEX IF NOT EXISTS idx_market_groups_parent ON market_groups (parent_id);
+
+INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '2');
 `;

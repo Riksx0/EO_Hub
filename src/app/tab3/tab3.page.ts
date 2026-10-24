@@ -129,14 +129,16 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
 
     // Revisar si viene un typeId por query params
     this.sub.add(
-      this.route.queryParams.subscribe(params => {
-        if (params['typeId']) {
-          const tid = Number(params['typeId']);
-          const target = this.analyzerItems.find(i => i.typeId === tid) ||
-                         this.marketService.getAllItems().find(i => i.typeId === tid);
-          if (target) {
-            this.selectItem(target);
-          }
+      this.route.queryParams.subscribe(async params => {
+        if (!params['typeId']) {
+          return;
+        }
+        const tid = Number(params['typeId']);
+        const target =
+          this.analyzerItems.find(i => i.typeId === tid) ??
+          (await this.marketService.getItem(tid));
+        if (target) {
+          this.selectItem(target);
         }
       })
     );

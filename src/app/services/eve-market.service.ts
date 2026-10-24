@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, of, forkJoin } from 'rxjs';
-import { map, catchError, switchMap, timeout } from 'rxjs/operators';
-import { EveItem, EveCategory, MarketPrice, PriceHistoryPoint } from '../models/eve-market.model';
+import { BehaviorSubject, Observable, of } from 'rxjs';
+import { map, catchError, timeout } from 'rxjs/operators';
+import { EveItem, MarketPrice, PriceHistoryPoint } from '../models/eve-market.model';
 import { UserRepository } from '../core/db/repositories/user.repository';
 import { FavoriteRepository } from '../core/db/repositories/favorite.repository';
 import { AnalyzerRepository } from '../core/db/repositories/analyzer.repository';
+import { CatalogService } from '../core/catalog/catalog.service';
 
 @Injectable({
   providedIn: 'root'
@@ -14,153 +15,6 @@ export class EveMarketService {
   private readonly JITA_REGION_ID = 10000002; // The Forge
   private readonly JITA_STATION_ID = 60003760; // Jita IV - Moon 4 - Caldari Navy Assembly Plant
   private readonly PLEX_TYPE_ID = 44992;
-
-  // Catálogo integrado con categorías y grupos de mercado clásicos de EVE Online
-  private readonly MARKET_CATALOG: EveCategory[] = [
-    {
-      name: 'Ships (Naves)',
-      icon: 'rocket-outline',
-      groups: [
-        {
-          name: 'Frigates (Fragatas)',
-          items: [
-            { typeId: 587, name: 'Rifter', categoryName: 'Ships', groupName: 'Frigates', description: 'Fragata de combate Minmatar rápida y artillera.' },
-            { typeId: 603, name: 'Merlin', categoryName: 'Ships', groupName: 'Frigates', description: 'Fragata Caldari con escudo reforzado y cañones híbridos.' },
-            { typeId: 597, name: 'Punisher', categoryName: 'Ships', groupName: 'Frigates', description: 'Fragata blindada Amarr con láseres de energía.' },
-            { typeId: 608, name: 'Atron', categoryName: 'Ships', groupName: 'Frigates', description: 'Fragata de intercepción Gallente con gran velocidad.' },
-            { typeId: 32880, name: 'Astero', categoryName: 'Ships', groupName: 'Frigates', description: 'Fragata de exploración y sigilo de Sisters of EVE.' }
-          ]
-        },
-        {
-          name: 'Cruisers (Cruceros)',
-          items: [
-            { typeId: 626, name: 'Vexor', categoryName: 'Ships', groupName: 'Cruisers', description: 'Crucero Gallente enfocado en combate de drones pesados.' },
-            { typeId: 629, name: 'Rupture', categoryName: 'Ships', groupName: 'Cruisers', description: 'Crucero artillero Minmatar versátil.' },
-            { typeId: 621, name: 'Caracal', categoryName: 'Ships', groupName: 'Cruisers', description: 'Crucero lanzamisiles Caldari de largo alcance.' },
-            { typeId: 624, name: 'Omen', categoryName: 'Ships', groupName: 'Cruisers', description: 'Crucero láser Amarr de alta potencia.' },
-            { typeId: 12005, name: 'Ishtar', categoryName: 'Ships', groupName: 'Cruisers', description: 'HAC (Heavy Assault Cruiser) Gallente rey del ratting.' },
-            { typeId: 33468, name: 'Stratios', categoryName: 'Ships', groupName: 'Cruisers', description: 'Crucero de exploración furtiva y drones de SOE.' }
-          ]
-        },
-        {
-          name: 'Battleships (Acorazados)',
-          items: [
-            { typeId: 645, name: 'Dominix', categoryName: 'Ships', groupName: 'Battleships', description: 'Acorazado nodriza de drones Gallente.' },
-            { typeId: 641, name: 'Raven', categoryName: 'Ships', groupName: 'Battleships', description: 'Acorazado lanzamisiles torpedo y crucero Caldari.' },
-            { typeId: 643, name: 'Tempest', categoryName: 'Ships', groupName: 'Battleships', description: 'Acorazado artillero Minmatar de proyectiles pesados.' },
-            { typeId: 642, name: 'Apocalypse', categoryName: 'Ships', groupName: 'Battleships', description: 'Acorazado Amarr con baterías láser de largo alcance.' },
-            { typeId: 17740, name: 'Vindicator', categoryName: 'Ships', groupName: 'Battleships', description: 'Acorazado de facción Serpentis con demoledor daño bláster y webs al 90%.' },
-            { typeId: 17736, name: 'Nightmare', categoryName: 'Ships', groupName: 'Battleships', description: 'Acorazado Sansha de alta velocidad y láseres de pulso/rayo.' }
-          ]
-        },
-        {
-          name: 'Industrial & Mining',
-          items: [
-            { typeId: 17478, name: 'Retriever', categoryName: 'Ships', groupName: 'Mining Barges', description: 'Barcaza de minería con gran bodega de mineral.' },
-            { typeId: 17476, name: 'Covetor', categoryName: 'Ships', groupName: 'Mining Barges', description: 'Barcaza con máxima tasa de extracción de mineral.' },
-            { typeId: 22544, name: 'Hulk', categoryName: 'Ships', groupName: 'Exhumers', description: 'Exhumer de tecnología T2 de alto rendimiento minero.' },
-            { typeId: 650, name: 'Badger', categoryName: 'Ships', groupName: 'Industrials', description: 'Transporte industrial estándar Caldari.' }
-          ]
-        }
-      ]
-    },
-    {
-      name: 'Pilots & Services (Servicios y PLEX)',
-      icon: 'diamond-outline',
-      groups: [
-        {
-          name: 'Pilot Currency & Skills',
-          items: [
-            { typeId: 44992, name: 'PLEX', categoryName: 'Pilots & Services', groupName: 'Currency', description: 'Pilot Extension Token universal para Omega y compras en New Eden Store.' },
-            { typeId: 40519, name: 'Large Skill Injector', categoryName: 'Pilots & Services', groupName: 'Skills', description: 'Otorga hasta 500,000 skill points instantáneos a tu piloto.' },
-            { typeId: 40520, name: 'Skill Extractor', categoryName: 'Pilots & Services', groupName: 'Skills', description: 'Extrae 500,000 skill points para crear un Large Skill Injector.' },
-            { typeId: 45635, name: 'Daily Alpha Injector', categoryName: 'Pilots & Services', groupName: 'Skills', description: 'Inyector diario de 50,000 skill points para clones Alpha.' }
-          ]
-        }
-      ]
-    },
-    {
-      name: 'Ammunition & Drones (Munición y Drones)',
-      icon: 'disc-outline',
-      groups: [
-        {
-          name: 'Combat Drones',
-          items: [
-            { typeId: 2185, name: 'Hobgoblin II', categoryName: 'Drones', groupName: 'Light Drones', description: 'Dron ligero T2 térmico de alto daño.' },
-            { typeId: 2478, name: 'Hammerhead II', categoryName: 'Drones', groupName: 'Medium Drones', description: 'Dron mediano T2 térmico balanceado.' },
-            { typeId: 2446, name: 'Ogre II', categoryName: 'Drones', groupName: 'Heavy Drones', description: 'Dron pesado T2 con daño colosal para acorazados y estructuras.' },
-            { typeId: 23563, name: 'Gecko', categoryName: 'Drones', groupName: 'Heavy Drones', description: 'Superdron de facción con daño omni y escudo masivo.' },
-            { typeId: 28215, name: 'Gila Drone Augment', categoryName: 'Drones', groupName: 'Faction Drones', description: 'Componente y variante de facción.' }
-          ]
-        },
-        {
-          name: 'Missiles & Torpedoes',
-          items: [
-            { typeId: 2621, name: 'Scourge Heavy Missile', categoryName: 'Ammunition', groupName: 'Missiles', description: 'Misil cinético mediano para cruceros.' },
-            { typeId: 24523, name: 'Inferno Fury Cruise Missile', categoryName: 'Ammunition', groupName: 'Cruise Missiles', description: 'Misil crucero T2 térmico para acorazados.' },
-            { typeId: 2613, name: 'Caldari Navy Scourge Light Missile', categoryName: 'Ammunition', groupName: 'Faction Missiles', description: 'Misil facción de alta precisión y daño extra.' }
-          ]
-        },
-        {
-          name: 'Hybrid & Laser Charges',
-          items: [
-            { typeId: 230, name: 'Antimatter Charge M', categoryName: 'Ammunition', groupName: 'Hybrid Charges', description: 'Munición híbrida de daño cinético/térmico masivo a corto alcance.' },
-            { typeId: 24497, name: 'Void M', categoryName: 'Ammunition', groupName: 'Advanced Blaster', description: 'Carga T2 para blasters con máximo daño por segundo.' },
-            { typeId: 12620, name: 'Imperial Navy Multifrequency L', categoryName: 'Ammunition', groupName: 'Frequency Crystals', description: 'Cristal láser de facción de alta radiación EM/Térmica.' }
-          ]
-        }
-      ]
-    },
-    {
-      name: 'Minerals & Materials (Minerales e Industria)',
-      icon: 'cube-outline',
-      groups: [
-        {
-          name: 'Basic Minerals',
-          items: [
-            { typeId: 34, name: 'Tritanium', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'El mineral base más abundante e indispensable para toda la construcción naval.' },
-            { typeId: 35, name: 'Pyerite', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Mineral refinado común usado en cascos de naves.' },
-            { typeId: 36, name: 'Mexallon', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Mineral fundamental para componentes industriales.' },
-            { typeId: 37, name: 'Isogen', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Mineral esencial de baja seguridad para naves avanzadas.' },
-            { typeId: 38, name: 'Nocxium', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Mineral raro extraído de menas de espacio peligroso.' },
-            { typeId: 39, name: 'Zydrine', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Mineral de alto valor utilizado en naves T2 y Capitales.' },
-            { typeId: 40, name: 'Megacyte', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Uno de los minerales más caros y escasos de Nullsec.' }
-          ]
-        },
-        {
-          name: 'Special Materials',
-          items: [
-            { typeId: 28668, name: 'Nanite Repair Paste', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Pasta de reparación nanotecnológica para reparar módulos quemados por overheat.' },
-            { typeId: 11399, name: 'Morphite', categoryName: 'Manufacture & Research', groupName: 'Materials', description: 'Mineral de Mercoxit indispensable para módulos Tech 2.' }
-          ]
-        }
-      ]
-    },
-    {
-      name: 'Ship Equipment & Modules (Módulos)',
-      icon: 'shield-outline',
-      groups: [
-        {
-          name: 'Shield & Armor Modules',
-          items: [
-            { typeId: 3831, name: 'Medium Shield Booster II', categoryName: 'Ship Equipment', groupName: 'Shield Boosters', description: 'Módulo T2 de regeneración activa de escudo.' },
-            { typeId: 2048, name: 'Damage Control II', categoryName: 'Ship Equipment', groupName: 'Hull Upgrades', description: 'Módulo vital que otorga resistencias a escudo, blindaje y estructura.' },
-            { typeId: 4405, name: 'Large Armor Repairer II', categoryName: 'Ship Equipment', groupName: 'Armor Repairers', description: 'Reparador de blindaje pesado T2 para acorazados.' },
-            { typeId: 5443, name: '100MN Afterburner II', categoryName: 'Ship Equipment', groupName: 'Propulsion', description: 'Propulsor de gran potencia sin penalización de masa.' },
-            { typeId: 12058, name: '500MN Microwarpdrive II', categoryName: 'Ship Equipment', groupName: 'Propulsion', description: 'Microwarpdrive masivo para aceleración explosiva de acorazados.' }
-          ]
-        },
-        {
-          name: 'Propulsion & Warp Disruption',
-          items: [
-            { typeId: 527, name: 'Warp Scrambler II', categoryName: 'Ship Equipment', groupName: 'Tackle', description: 'Desactiva el motor MWD y previene el salto warp del objetivo.' },
-            { typeId: 526, name: 'Warp Disruptor II', categoryName: 'Ship Equipment', groupName: 'Tackle', description: 'Apunta a larga distancia para atrapar naves enemigas.' },
-            { typeId: 4383, name: 'Large Shield Extender II', categoryName: 'Ship Equipment', groupName: 'Shield Extenders', description: 'Aumenta masivamente los puntos de vida pasivos de escudo.' }
-          ]
-        }
-      ]
-    }
-  ];
 
   private favoritesSubject = new BehaviorSubject<EveItem[]>([]);
   public favorites$ = this.favoritesSubject.asObservable();
@@ -180,13 +34,12 @@ export class EveMarketService {
   private favoriteWrites: Promise<void> = Promise.resolve();
   private analyzerWrites: Promise<void> = Promise.resolve();
 
-  private readonly catalogById = new Map<number, EveItem>();
-
   constructor(
     private http: HttpClient,
     private users: UserRepository,
     private favorites: FavoriteRepository,
     private analyzer: AnalyzerRepository,
+    private catalog: CatalogService,
   ) {
     // No cargamos datos en el constructor — se cargan cuando el usuario hace login
     // mediante loadUserData(username)
@@ -223,9 +76,14 @@ export class EveMarketService {
         this.analyzer.listTypeIds(userId),
       ]);
 
+      const [favoriteItems, analyzerItems] = await Promise.all([
+        this.toItems(favoriteIds),
+        this.toItems(analyzerIds),
+      ]);
+
       this.currentUserId = userId;
-      this.favoritesSubject.next(this.toItems(favoriteIds));
-      this.analyzerSubject.next(this.toItems(analyzerIds));
+      this.favoritesSubject.next(favoriteItems);
+      this.analyzerSubject.next(analyzerItems);
     } catch (error) {
       console.error('Error loading user data', error);
       this.favoritesSubject.next([]);
@@ -242,49 +100,27 @@ export class EveMarketService {
     this.priceCache.clear();
   }
 
-  // Obtener categorías completas
-  getCategories(): EveCategory[] {
-    return this.MARKET_CATALOG;
+  // ──────────────────────────────────────────────────────
+  // Catálogo (SDE en SQLite)
+  // ──────────────────────────────────────────────────────
+
+  /** Búsqueda real contra el SDE (async: SQLite). */
+  searchItems(query: string, limit = 50): Promise<EveItem[]> {
+    return this.catalog.search(query, limit);
   }
 
-  // Obtener todos los ítems planos
-  getAllItems(): EveItem[] {
-    const items: EveItem[] = [];
-    for (const cat of this.MARKET_CATALOG) {
-      for (const grp of cat.groups) {
-        for (const it of grp.items) {
-          items.push({
-            ...it,
-            iconUrl: this.getItemIconUrl(it.typeId)
-          });
-        }
-      }
-    }
-    return items;
+  getItem(typeId: number): Promise<EveItem | null> {
+    return this.catalog.getItem(typeId);
   }
 
   // URL del icono de EVE Image Server pasando por proxy CDN anti-bloqueo Fortinet (wsrv.nl)
   getItemIconUrl(typeId: number, size: number = 64): string {
-    return `https://wsrv.nl/?url=https://images.evetech.net/types/${typeId}/icon?size=${size}&w=${size}`;
+    return this.catalog.iconUrl(typeId, size);
   }
 
   // URL del render 3D de naves pasando por proxy CDN anti-bloqueo
   getItemRenderUrl(typeId: number, size: number = 256): string {
     return `https://wsrv.nl/?url=https://images.evetech.net/types/${typeId}/render?size=${size}&w=${size}`;
-  }
-
-  // Búsqueda de ítems
-  searchItems(query: string): EveItem[] {
-    if (!query || query.trim() === '') {
-      return this.getAllItems();
-    }
-    const clean = query.toLowerCase().trim();
-    return this.getAllItems().filter(
-      item =>
-        item.name.toLowerCase().includes(clean) ||
-        item.groupName.toLowerCase().includes(clean) ||
-        item.categoryName.toLowerCase().includes(clean)
-    );
   }
 
   private historyCache = new Map<string, { data: PriceHistoryPoint[]; timestamp: number }>();
@@ -509,26 +345,8 @@ export class EveMarketService {
       .catch((error) => console.error('[db] no se pudo guardar el analyzer', error));
   }
 
-  /** Mapea type ids guardados en SQLite a ítems del catálogo. */
-  private toItems(typeIds: number[]): EveItem[] {
-    return typeIds.map((typeId) => this.getCatalogItem(typeId));
-  }
-
-  private getCatalogItem(typeId: number): EveItem {
-    if (this.catalogById.size === 0) {
-      for (const item of this.getAllItems()) {
-        this.catalogById.set(item.typeId, item);
-      }
-    }
-
-    return this.catalogById.get(typeId) ?? {
-      typeId,
-      name: `Type ${typeId}`,
-      categoryName: 'Desconocido',
-      groupName: 'Desconocido',
-      iconUrl: this.getItemIconUrl(typeId),
-    };
+  /** Mapea type ids guardados en SQLite a ítems del catálogo (SDE). */
+  private toItems(typeIds: number[]): Promise<EveItem[]> {
+    return this.catalog.getItems(typeIds);
   }
 }
-
-
