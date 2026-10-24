@@ -9,6 +9,11 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ## 2026-10-23 — Fase 0
 
+- **Migraciones a mano leyendo `meta.schema_version`, sin `addUpgradeStatement` (por ahora).** Motivo: el criterio de
+  aceptación de Fase 0 es justamente que exista `meta.schema_version = 1`; chequearlo explícitamente hace el arranque
+  predecible y testeable fuera del dispositivo. Si el esquema crece, se evalúa sumar `addUpgradeStatement`.
+- **Plugins en v8**: `@capacitor-community/sqlite@8.1.1`, `@capacitor/browser@8.0.5`,
+  `@aparajita/capacitor-secure-storage@8.0.1`. Motivo: alineados con Capacitor 8; mezclar majors rompe el sync.
 - **Renombre aplicado con cirugía fina, sin regenerar `android/`.** Se movió `MainActivity.java` a
   `io/github/riksx/eomanager/` y se editaron `appId`/`appName`, `namespace`/`applicationId` y `strings.xml`. Motivo:
   `npx cap add android` habría borrado el manifest de debug (cleartext para live reload) y `variables.gradle`.

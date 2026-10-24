@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { SqliteService } from './core/db/sqlite.service';
 
 
 @Component({
@@ -10,8 +11,11 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
   imports: [IonApp, IonRouterOutlet],
 })
 export class AppComponent {
+  private readonly db = inject(SqliteService);
+
   constructor() {
     this.initDarkMode();
+    void this.db.init().catch((error) => console.error('[db] no se pudo abrir la base', error));
   }
 
   private initDarkMode() {
