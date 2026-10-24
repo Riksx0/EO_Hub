@@ -3,18 +3,17 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-23 (Fase 0 casi lista: renombre, plugins y DB v1; falta verificarla en el celular).
+Última actualización: 2026-10-23 (Fase 0 completa y verificada en el celular).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Verificar la Fase 0 en el celular** (bloqueado: no estaba conectado ni por USB ni en `<LAN-IP>:5555`):
-   desinstalar `io.ionic.demo.pg.cap.ng`, `installDebug`, abrir la app y confirmar `meta.schema_version = 1`
-   (`adb shell run-as io.github.riksx.eomanager ls databases/` o `logcat | findstr "\[db\]"`).
-2. **Fase 2 adelantable**: crear la app de EVE con callback `eveauth-riksx-eohub://callback` (bloquea el login PKCE) y
-   guardar el `client_id` en `src/environments/`.
-3. **Fase 1**: repositories por entidad sobre `SqliteService` (`User`, `Character`, `Favorite`, `Analyzer`).
+1. **Guardar el `client_id` de EVE** (app ya registrada por el usuario) en `src/environments/environment.ts` y
+   `environment.prod.ts`, junto con el callback `eveauth-riksx-eohub://callback`. **El client secret no se usa ni se
+   guarda**: el flujo es PKCE.
+2. **Fase 1**: repositories por entidad sobre `SqliteService` (`User`, `Character`, `Favorite`, `Analyzer`).
+3. **Fase 2**: login PKCE (deep link + `@capacitor/browser` + SecureStorage) y quitar el login por usuario/contraseña.
 
 ### Protocolo de contexto (para no re-explicar nada)
 
@@ -89,9 +88,11 @@ nada hasta la Fase 4.
     idempotente, siembra `meta.schema_version`).
   - `sqlite.service.ts` → `init()` idempotente, conexión única, `query/run/execute/transaction` y migración por
     `meta.schema_version`.
-  `AppComponent` llama a `db.init()` al arrancar y loguea `[db] eohub lista (schema v1)`.
-  El SQL se validó con `node:sqlite` en memoria (8 tablas, version 1, `foreign_keys=1`, correrlo dos veces no rompe),
-  pero **todavía no se vio crearse en el celular**.
+  `AppComponent` llama a `db.init()` al arrancar.
+  **Verificado en el celular (RMX5090)**: se instaló `io.github.riksx.eomanager` (la vieja `io.ionic.demo.pg.cap.ng`
+  ya no estaba) y se creó `/data/user/0/io.github.riksx.eomanager/databases/eohubSQLite.db` con las 8 tablas, los 3
+  índices y `meta.schema_version = 1` (DB copiada con `adb exec-out` y leída con `node:sqlite`).
+  Ojo: el plugin nombra el archivo `<database>SQLite.db`, por eso es `eohubSQLite.db` y no `eohub.db`.
 - **Renombre a `EO Hub` / `io.github.riksx.eomanager` (2026-10-23)**: `capacitor.config.ts`, `namespace` +
   `applicationId` de `android/app/build.gradle`, `strings.xml` (`app_name`, `title_activity_main`, `package_name`,
   `custom_url_scheme` = `eveauth-riksx-eohub`) y `MainActivity.java` movido a `io/github/riksx/eomanager/` con su
@@ -160,9 +161,9 @@ La secuencia está resumida en §0. Acá va solo el detalle que no cabe arriba.
 - [x] Mover `android/app/src/main/java/io/ionic/demo/pg/cap/ng/` → `android/app/src/main/java/io/github/riksx/eomanager/`
       y corregir la línea `package ...` de `MainActivity.java`.
       Se hizo a mano (cirugía fina), sin borrar `android/`: se conservan el manifest de debug y `variables.gradle`.
-- [ ] `npx cap sync android` + `./gradlew clean` + reinstalar. **El package nuevo instala una app aparte**: desinstalar
+- [x] `npx cap sync android` + `./gradlew clean` + reinstalar. **El package nuevo instala una app aparte**: desinstalar
       la vieja (`io.ionic.demo.pg.cap.ng`) del celular para no tener dos.
-      Hecho `sync` + `clean assembleDebug` ✅; **falta instalar**: el celular no estaba conectado (2026-10-23).
-- [ ] `adb shell pm list packages | findstr eomanager` para confirmar.
+      Hecho ✅ (la vieja ya no estaba instalada; `installDebug` OK en RMX5090).
+- [x] `adb shell pm list packages | findstr eomanager` para confirmar.
 
 > Nota: con `@capacitor-community/sqlite` la app **deja de funcionar en el navegador**. Todo se prueba en el celular.

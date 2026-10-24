@@ -9,6 +9,8 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ## 2026-10-23 — Fase 0
 
+- **Fase 0 cerrada y verificada en el dispositivo.** La DB se llama `eohubSQLite.db` (el plugin le agrega el sufijo
+  `SQLite.db` al nombre lógico `eohub`). Motivo del registro: evita buscar el archivo equivocado con `adb`.
 - **Migraciones a mano leyendo `meta.schema_version`, sin `addUpgradeStatement` (por ahora).** Motivo: el criterio de
   aceptación de Fase 0 es justamente que exista `meta.schema_version = 1`; chequearlo explícitamente hace el arranque
   predecible y testeable fuera del dispositivo. Si el esquema crece, se evalúa sumar `addUpgradeStatement`.
