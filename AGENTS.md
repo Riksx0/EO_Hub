@@ -6,7 +6,7 @@ el chat. Si algo de acá queda viejo, corregilo en el archivo, no en el chat.
 ## Qué es el proyecto
 
 App **Ionic/Angular 22 + Capacitor 8**, **solo Android**, 100% local, para EVE Online (perfil de piloto, mercado,
-favoritos, analyzer). Sin backend propio: se está migrando de PHP+MySQL a **SQLite** en el dispositivo.
+favoritos, analyzer). Sin backend propio: PHP+MySQL ya se eliminó y todo persiste en **SQLite** en el dispositivo.
 
 | Dato | Valor |
 |---|---|
@@ -14,7 +14,7 @@ favoritos, analyzer). Sin backend propio: se está migrando de PHP+MySQL a **SQL
 | applicationId | `io.github.riksx.eomanager` |
 | Callback SSO | `eveauth-riksx-eohub://callback` |
 | Repo real | `D:\ProyectoFued` (master) |
-| Estado | Fase 1 completa; siguiente: login PKCE (Fase 2) |
+| Estado | Fase 2 completa en código; falta probar el login real y la Fase 3 (SDE) |
 
 ## Fuente de verdad — leer por sección, nunca entero
 

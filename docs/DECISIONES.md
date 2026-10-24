@@ -7,6 +7,22 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-23 — Fase 2
+
+- **SSO con PKCE contra EVE directo, sin backend.** `code_verifier`/`challenge` en `src/app/core/auth/pkce.ts`,
+  canje del `code` y refresh con `CapacitorHttp`. Motivo: el endpoint de token de EVE no manda CORS, y sin backend no
+  hay dónde esconder un secret (ni hace falta con PKCE).
+- **El access token vive solo en memoria; el refresh token en SecureStorage** (`eve_refresh_<character_id>`).
+  Motivo: el access token dura ~20 min y no vale la pena persistirlo; el refresh token sí, para reabrir sin red.
+- **`loginWithEve()` sirve para entrar y para vincular alts**, y la sesión se restaura con `active_character_id` en
+  `settings` + el refresh token. Motivo: una sola pantalla de login para ambos casos y persistencia sin cuentas locales.
+- **El guard es async** y espera `restoreSession()`. Motivo: decidir si hay sesión requiere leer SQLite/SecureStorage;
+  un guard síncrono mandaría a `/login` en cada arranque en frío.
+- **Se borró `eve-esi.service.ts` y el login usuario/contraseña** (incluido `hashPassword`). Motivo: eran el cliente del
+  backend PHP y un esquema de hash sin salt que no debe sobrevivir a la migración.
+- **`api-backend/` se borró ahora** (no en Fase 4). Motivo: el usuario confirmó que el backend viejo no se usa más;
+  queda en el historial de git si hay que consultarlo.
+
 ## 2026-10-23 — Fase 1
 
 - **Favoritos y analyzer guardan solo `type_id`** (como dice el esquema). El nombre/ícono se resuelve contra el

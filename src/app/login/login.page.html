@@ -6,219 +6,41 @@
         <div class="logo-circle">
           <ion-icon name="rocket-outline"></ion-icon>
         </div>
-        <h1>EVE ONLINE</h1>
-        <p class="subtitle">MARKET MANAGER & ANALYZER</p>
+        <h1>EO HUB</h1>
+        <p class="subtitle">MARKET MANAGER &amp; ANALYZER</p>
         <span class="jita-badge">Tranquility Live Feed</span>
       </div>
 
       <ion-card class="login-card">
-        <!-- Selector de Modo: Login vs Registro -->
-        <div class="auth-mode-switch">
-          <button
-            type="button"
-            class="mode-tab-btn"
-            [class.active]="mode === 'login'"
-            (click)="setMode('login')"
-          >
-            <ion-icon name="person-outline"></ion-icon>
-            <span>Iniciar Sesión</span>
-          </button>
-          <button
-            type="button"
-            class="mode-tab-btn"
-            [class.active]="mode === 'register'"
-            (click)="setMode('register')"
-          >
-            <ion-icon name="person-add-outline"></ion-icon>
-            <span>Registrar Piloto</span>
-          </button>
-        </div>
-
         <ion-card-header>
-          <ion-card-title>
-            {{ mode === 'login' ? 'Acceso a Terminal de Mercado' : 'Registro de Nuevo Piloto' }}
-          </ion-card-title>
+          <ion-card-title>Entrar con EVE Online</ion-card-title>
           <ion-card-subtitle>
-            {{ mode === 'login'
-                ? 'Ingresa tus credenciales para sincronizar tu mercado y favoritos'
-                : 'Crea tu cuenta. Vincularemos tu portrait oficial de EVE Online automáticamente' }}
+            Se abrirá el login oficial de EVE. Autorizá una vez y tu sesión queda guardada en este dispositivo.
           </ion-card-subtitle>
         </ion-card-header>
 
         <ion-card-content>
-          <!-- FORMULARIO DE LOGIN -->
-          <form *ngIf="mode === 'login'" (ngSubmit)="iniciarSesion()">
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="person-outline"></ion-icon>
-                Nombre de Piloto (Usuario)
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="text"
-                  name="username"
-                  [(ngModel)]="username"
-                  placeholder="Ej: CCP Tuxford, The Mittani..."
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-            </div>
+          <div class="message-box error" *ngIf="errorMsg">
+            <ion-icon name="alert-circle-outline"></ion-icon>
+            <span>{{ errorMsg }}</span>
+          </div>
 
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="lock-closed-outline"></ion-icon>
-                Contraseña
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="password"
-                  name="pass"
-                  [(ngModel)]="pass"
-                  placeholder="••••••••"
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-            </div>
+          <div class="message-box success" *ngIf="successMsg">
+            <ion-icon name="checkmark-circle-outline"></ion-icon>
+            <span>{{ successMsg }}</span>
+          </div>
 
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="server-outline"></ion-icon>
-                IP del Servidor (Backend)
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="text"
-                  name="serverIp"
-                  [(ngModel)]="serverIp"
-                  (ngModelChange)="onServerIpChange()"
-                  placeholder="Ej: <LAN-IP> o localhost"
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-            </div>
-
-            <div class="message-box error" *ngIf="errorMsg">
-              <ion-icon name="alert-circle-outline"></ion-icon>
-              <span>{{ errorMsg }}</span>
-            </div>
-
-            <div class="message-box success" *ngIf="successMsg">
-              <ion-icon name="checkmark-circle-outline"></ion-icon>
-              <span>{{ successMsg }}</span>
-            </div>
-
-            <button type="submit" class="eve-submit-btn" [disabled]="loading">
-              <span *ngIf="!loading">INGRESAR AL MERCADO</span>
-              <ion-spinner name="crescent" *ngIf="loading"></ion-spinner>
-            </button>
-
-            <div class="switch-helper">
-              <span>¿No tienes cuenta de piloto?</span>
-              <a (click)="setMode('register')">Registrarse</a>
-            </div>
-          </form>
-
-          <!-- FORMULARIO DE REGISTRO -->
-          <form *ngIf="mode === 'register'" (ngSubmit)="registrar()">
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="person-outline"></ion-icon>
-                Nombre de Piloto (EVE Character)
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="text"
-                  name="regUsername"
-                  [(ngModel)]="username"
-                  placeholder="Nombre de personaje en EVE..."
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-              <small class="field-hint">
-                <ion-icon name="sparkles-outline"></ion-icon>
-                Se obtendrá tu retrato oficial de New Eden mediante ESI
-              </small>
-            </div>
-
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="lock-closed-outline"></ion-icon>
-                Contraseña
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="password"
-                  name="regPass"
-                  [(ngModel)]="pass"
-                  placeholder="Mínimo 4 caracteres"
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-            </div>
-
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="shield-checkmark-outline"></ion-icon>
-                Confirmar Contraseña
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="password"
-                  name="regConfirmPass"
-                  [(ngModel)]="confirmPass"
-                  placeholder="Repite tu contraseña"
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-            </div>
-
-            <div class="input-group">
-              <label class="custom-label">
-                <ion-icon name="server-outline"></ion-icon>
-                IP del Servidor (Backend)
-              </label>
-              <div class="input-field-wrapper">
-                <input
-                  type="text"
-                  name="serverIpReg"
-                  [(ngModel)]="serverIp"
-                  (ngModelChange)="onServerIpChange()"
-                  placeholder="Ej: <LAN-IP> o localhost"
-                  required
-                  [disabled]="loading"
-                />
-              </div>
-            </div>
-
-            <div class="message-box error" *ngIf="errorMsg">
-              <ion-icon name="alert-circle-outline"></ion-icon>
-              <span>{{ errorMsg }}</span>
-            </div>
-
-            <div class="message-box success" *ngIf="successMsg">
-              <ion-icon name="checkmark-circle-outline"></ion-icon>
-              <span>{{ successMsg }}</span>
-            </div>
-
-            <button type="submit" class="eve-submit-btn register-variant" [disabled]="loading">
-              <span *ngIf="!loading">CREAR CUENTA DE PILOTO</span>
-              <ion-spinner name="crescent" *ngIf="loading"></ion-spinner>
-            </button>
-
-            <div class="switch-helper">
-              <span>¿Ya estás registrado?</span>
-              <a (click)="setMode('login')">Iniciar Sesión</a>
-            </div>
-          </form>
+          <button type="button" class="eve-submit-btn" [disabled]="loading" (click)="login()">
+            <span *ngIf="!loading">ENTRAR CON EVE</span>
+            <ion-spinner name="crescent" *ngIf="loading"></ion-spinner>
+          </button>
 
           <div class="info-footer">
-            <small>🔒 <strong>Sesión segura:</strong> Al cerrar la app se cerrará la sesión automáticamente.</small>
+            <small>
+              <ion-icon name="shield-checkmark-outline"></ion-icon>
+              <strong>SSO oficial:</strong> no guardamos tu contraseña. El token de acceso vive en este dispositivo
+              y podés borrar todos tus datos desde el perfil.
+            </small>
           </div>
         </ion-card-content>
       </ion-card>

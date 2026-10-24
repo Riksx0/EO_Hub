@@ -1,7 +1,6 @@
-import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
 import {
   IonContent,
   IonHeader,
@@ -18,13 +17,8 @@ import {
   IonSpinner,
   IonCard,
   IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonAlert,
-  IonInput,
-  IonChip,
   ToastController,
-  AlertController
+  AlertController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -33,14 +27,11 @@ import {
   createOutline,
   refreshOutline,
   personOutline,
-  starOutline,
   star,
-  checkmarkCircle,
-  alertCircleOutline
+  alertCircleOutline,
 } from 'ionicons/icons';
-import { EveEsiService } from '../services/eve-esi.service';
 import { AuthService } from '../services/auth.service';
-import { EveCharacter } from '../models/eve-market.model';
+import { CharacterRecord } from '../core/db/repositories/character.repository';
 
 @Component({
   selector: 'app-characters',
@@ -65,100 +56,56 @@ import { EveCharacter } from '../models/eve-market.model';
     IonSpinner,
     IonCard,
     IonCardContent,
-    IonCardHeader,
-    IonCardTitle,
-    IonAlert,
-    IonInput,
-    IonChip,
-  ]
+  ],
 })
 export class CharactersPage implements OnInit {
-  characters: EveCharacter[] = [];
+  characters: CharacterRecord[] = [];
   loading = false;
-  appUserId: number = 0;
-
-  // Mensaje desde el callback OAuth
-  callbackMsg: string = '';
-  callbackError: string = '';
+  callbackMsg = '';
+  callbackError = '';
 
   constructor(
-    private esiService: EveEsiService,
     private authService: AuthService,
-    private route: ActivatedRoute,
     private toastCtrl: ToastController,
     private alertCtrl: AlertController,
     private cdr: ChangeDetectorRef,
-    private zone: NgZone,
   ) {
-    addIcons({
-      addCircleOutline,
-      trashOutline,
-      createOutline,
-      refreshOutline,
-      personOutline,
-      starOutline,
-      star,
-      checkmarkCircle,
-      alertCircleOutline
-    });
+    addIcons({ addCircleOutline, trashOutline, createOutline, refreshOutline, personOutline, star, alertCircleOutline });
   }
 
-  ngOnInit() {
-    const user = this.authService.getUser();
-    this.appUserId = user?.app_user_id ?? 0;
-
-    // Leer parámetros del callback OAuth (PHP redirige aquí con ?eve_added=1 o ?eve_error=...)
-    this.route.queryParams.subscribe(params => {
-      if (params['eve_added']) {
-        const charName = params['char'] || 'el personaje';
-        this.callbackMsg = `✅ ${charName} vinculado correctamente.`;
-        this.showToast(`${charName} añadido a tus cuentas`, 'success');
-      }
-      if (params['eve_error']) {
-        this.callbackError = `❌ ${params['eve_error']}`;
-        this.showToast(params['eve_error'], 'danger');
-      }
-    });
-
-    this.loadCharacters();
+  async ngOnInit() {
+    await this.authService.restoreSession();
+    await this.loadCharacters();
   }
 
-  loadCharacters() {
-    if (!this.appUserId) {
-      this.callbackError = 'No se pudo identificar tu usuario. Vuelve a iniciar sesión.';
-      return;
-    }
+  async loadCharacters() {
     this.loading = true;
-    this.cdr.detectChanges();
-
-    this.esiService.getCharacters(this.appUserId).subscribe({
-      next: (chars) => {
-        this.zone.run(() => {
-          this.characters = chars;
-          this.loading = false;
-          this.cdr.detectChanges();
-        });
-      },
-      error: () => {
-        this.zone.run(() => {
-          this.loading = false;
-          this.cdr.detectChanges();
-          this.showToast('Error al cargar personajes', 'danger');
-        });
-      }
-    });
-  }
-
-  addAccount() {
-    if (!this.appUserId) {
-      this.showToast('Inicia sesión primero', 'warning');
-      return;
+    try {
+      this.characters = await this.authService.listCharacters();
+    } catch (error) {
+      console.error('[characters] no se pudieron cargar', error);
+      this.callbackError = 'No se pudieron leer los personajes de la base local.';
+    } finally {
+      this.loading = false;
+      this.cdr.detectChanges();
     }
-    // Redirige a EVE para autorizar — el callback PHP vuelve aquí
-    this.esiService.startOAuthFlow(this.appUserId);
   }
 
-  async confirmDelete(character: EveCharacter) {
+  async addAccount() {
+    this.callbackMsg = '';
+    this.callbackError = '';
+
+    const result = await this.authService.loginWithEve();
+    if (result.success) {
+      this.callbackMsg = result.message ?? 'Personaje vinculado.';
+      await this.loadCharacters();
+    } else {
+      this.callbackError = result.message ?? 'No se pudo vincular el personaje.';
+    }
+    this.cdr.detectChanges();
+  }
+
+  async confirmDelete(character: CharacterRecord) {
     const alert = await this.alertCtrl.create({
       header: 'Desvincular personaje',
       message: `¿Seguro que quieres desvincular a <b>${character.character_name}</b>? Podrás volver a añadirlo cuando quieras.`,
@@ -167,33 +114,38 @@ export class CharactersPage implements OnInit {
         {
           text: 'Desvincular',
           role: 'destructive',
-          handler: () => this.deleteCharacter(character),
-        }
-      ]
+          handler: () => void this.deleteCharacter(character),
+        },
+      ],
     });
     await alert.present();
   }
 
-  deleteCharacter(character: EveCharacter) {
-    this.esiService.deleteCharacter(this.appUserId, character.character_id).subscribe(ok => {
-      if (ok) {
-        this.characters = this.characters.filter(c => c.character_id !== character.character_id);
-        this.showToast(`${character.character_name} desvinculado`, 'success');
-      } else {
-        this.showToast('Error al desvincular', 'danger');
+  private async deleteCharacter(character: CharacterRecord) {
+    try {
+      await this.authService.removeCharacter(character.character_id);
+      if (!this.authService.isLoggedIn()) {
+        return;
       }
-    });
+      this.characters = this.characters.filter((c) => c.character_id !== character.character_id);
+      this.showToast(`${character.character_name} desvinculado`, 'success');
+    } catch (error) {
+      console.error('[characters] no se pudo desvincular', error);
+      this.showToast('Error al desvincular', 'danger');
+    }
   }
 
-  async editLabel(character: EveCharacter) {
+  async editLabel(character: CharacterRecord) {
     const alert = await this.alertCtrl.create({
       header: 'Editar etiqueta',
-      inputs: [{
-        name: 'label',
-        type: 'text',
-        value: character.account_label,
-        placeholder: 'Ej: Main, Alt Miner, PvP...'
-      }],
+      inputs: [
+        {
+          name: 'label',
+          type: 'text',
+          value: character.account_label,
+          placeholder: 'Ej: Main, Alt Miner, PvP...',
+        },
+      ],
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
         {
@@ -201,36 +153,39 @@ export class CharactersPage implements OnInit {
           handler: (data) => {
             const newLabel = data.label?.trim();
             if (!newLabel) return;
-            this.esiService.updateLabel(this.appUserId, character.character_id, newLabel).subscribe(ok => {
-              if (ok) {
-                character.account_label = newLabel;
-                this.showToast('Etiqueta actualizada', 'success');
-              }
-            });
-          }
-        }
-      ]
+            void this.saveLabel(character, newLabel);
+          },
+        },
+      ],
     });
     await alert.present();
   }
 
-  getLabelColor(label: string): string {
-    if (label === 'Main') return 'warning';
-    return 'medium';
+  private async saveLabel(character: CharacterRecord, label: string) {
+    try {
+      await this.authService.updateCharacterLabel(character.character_id, label);
+      character.account_label = label;
+      this.showToast('Etiqueta actualizada', 'success');
+    } catch (error) {
+      console.error('[characters] no se pudo guardar la etiqueta', error);
+      this.showToast('Error al guardar la etiqueta', 'danger');
+    }
   }
 
-  isTokenExpired(tokenExpires: string): boolean {
-    return new Date(tokenExpires) < new Date();
+  getPortraitUrl(character: CharacterRecord): string {
+    return `https://wsrv.nl/?url=images.evetech.net/characters/${character.character_id}/portrait&w=128&h=128`;
+  }
+
+  getLabelColor(label: string): string {
+    return label === 'Main' ? 'warning' : 'medium';
+  }
+
+  isTokenExpired(tokenExpiresAt: string): boolean {
+    return new Date(tokenExpiresAt) < new Date();
   }
 
   private async showToast(message: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastCtrl.create({
-      message,
-      duration: 3000,
-      color,
-      position: 'top'
-    });
+    const toast = await this.toastCtrl.create({ message, duration: 3000, color, position: 'top' });
     await toast.present();
   }
 }
-

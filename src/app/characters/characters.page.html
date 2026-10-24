@@ -14,27 +14,14 @@
 
 <ion-content class="ion-padding" color="dark">
 
-  <!-- Mensaje de éxito del callback OAuth -->
   @if (callbackMsg) {
     <div class="callback-msg success">{{ callbackMsg }}</div>
   }
 
-  <!-- Mensaje de error del callback OAuth -->
   @if (callbackError) {
     <div class="callback-msg error">{{ callbackError }}</div>
   }
 
-  <!-- Sin usuario identificado -->
-  @if (!appUserId) {
-    <ion-card color="danger">
-      <ion-card-content>
-        <ion-icon name="alert-circle-outline"></ion-icon>
-        No se detectó tu sesión. Vuelve a iniciar sesión en la app.
-      </ion-card-content>
-    </ion-card>
-  }
-
-  <!-- Spinner de carga -->
   @if (loading) {
     <div class="loading-container">
       <ion-spinner name="crescent" color="warning"></ion-spinner>
@@ -42,14 +29,13 @@
     </div>
   }
 
-  <!-- Lista de personajes vinculados -->
   @if (!loading && characters.length > 0) {
     <ion-list lines="none" class="char-list">
       @for (char of characters; track char.character_id) {
         <ion-card class="char-card">
           <ion-item lines="none" color="dark">
             <ion-avatar slot="start" class="char-avatar">
-              <img [src]="char.portrait_url" [alt]="char.character_name" />
+              <img [src]="getPortraitUrl(char)" [alt]="char.character_name" />
             </ion-avatar>
 
             <ion-label>
@@ -62,8 +48,8 @@
                   {{ char.account_label }}
                 </ion-badge>
 
-                @if (isTokenExpired(char.token_expires)) {
-                  <ion-badge color="danger" class="ion-margin-start">Token expirado — re-autoriza</ion-badge>
+                @if (isTokenExpired(char.token_expires_at)) {
+                  <ion-badge color="warning" class="ion-margin-start">Se renueva al usarlo</ion-badge>
                 } @else {
                   <ion-badge color="success" class="ion-margin-start">Activo</ion-badge>
                 }
@@ -71,7 +57,6 @@
               <p class="char-id">ID: {{ char.character_id }}</p>
             </ion-label>
 
-            <!-- Acciones -->
             <div slot="end" class="char-actions">
               <ion-button fill="clear" color="light" (click)="editLabel(char)" title="Editar etiqueta">
                 <ion-icon name="create-outline"></ion-icon>
@@ -86,8 +71,7 @@
     </ion-list>
   }
 
-  <!-- Sin personajes aún -->
-  @if (!loading && characters.length === 0 && appUserId) {
+  @if (!loading && characters.length === 0) {
     <div class="empty-state">
       <ion-icon name="person-outline" class="empty-icon"></ion-icon>
       <h3>Sin personajes vinculados</h3>
@@ -96,19 +80,15 @@
     </div>
   }
 
-  <!-- FAB: Añadir cuenta -->
-  @if (appUserId) {
-    <div class="add-btn-container">
-      <ion-button expand="block" color="warning" (click)="addAccount()" class="add-btn">
-        <ion-icon name="add-circle-outline" slot="start"></ion-icon>
-        Añadir cuenta EVE (OAuth)
-      </ion-button>
-      <p class="add-hint">
-        Se abrirá el login oficial de EVE Online en el navegador.<br>
-        Cuando autorices, volverás aquí automáticamente.
-      </p>
-    </div>
-  }
+  <div class="add-btn-container">
+    <ion-button expand="block" color="warning" (click)="addAccount()" class="add-btn">
+      <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+      Añadir cuenta EVE (SSO)
+    </ion-button>
+    <p class="add-hint">
+      Se abrirá el login oficial de EVE Online.<br>
+      Cuando autorices, volverás aquí automáticamente.
+    </p>
+  </div>
 
 </ion-content>
-

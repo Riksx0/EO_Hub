@@ -71,6 +71,13 @@ export class CharacterRepository {
     );
   }
 
+  async updateLabel(characterId: number, label: string): Promise<void> {
+    await this.db.run(
+      `UPDATE characters SET account_label = ?, updated_at = datetime('now') WHERE character_id = ?`,
+      [label, characterId],
+    );
+  }
+
   async updateTokenExpiry(characterId: number, tokenExpiresAt: string): Promise<void> {
     await this.db.run(
       `UPDATE characters SET token_expires_at = ?, updated_at = datetime('now') WHERE character_id = ?`,

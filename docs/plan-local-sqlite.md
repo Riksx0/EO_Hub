@@ -331,7 +331,8 @@ Búsqueda:
   se actualiza solo.
 
 ### Fase 4 — Limpieza y hardening (≈ 1 sesión)
-- [ ] Borrar `api-backend/`, `PhotoService`, plugins de cámara/filesystem, `explore-container` si no se usa.
+- [x] ~~Borrar `api-backend/`~~ (adelantado y hecho el 2026-10-23).
+- [ ] Borrar `PhotoService`, plugins de cámara/filesystem, `explore-container` si no se usa.
 - [ ] `network_security_config` solo para dev (el `usesCleartextTraffic` que agregué queda **solo en debug**).
 - [ ] Revisar `capacitor.config.ts`: `androidScheme`, `allowMixedContent: false`, `webContentsDebuggingEnabled: false`
       en release.
@@ -381,12 +382,12 @@ Búsqueda:
 - [x] **applicationId**: `io.github.riksx.eomanager` · **nombre visible**: `EO Hub`.
 - [x] **Autenticación**: **SSO-only**, sin cuentas locales ni modo invitado.
 - [x] **Alcance del mercado**: **universo completo de EVE** (SDE en SQLite + buscador real, ver §5.1).
-- [ ] **`api-backend/`**: por defecto se borra; confirmar si se archiva en `legacy/php-backend`.
+- [x] **`api-backend/`**: borrado el 2026-10-23 (queda en el historial de git; no se archivó en `legacy/`).
 
 ---
 
 ## 9. Próximo paso propuesto
 
-Fase 0: aplicar el renombre (`EO Hub` / `io.github.riksx.eomanager`), crear la app nueva de EVE con PKCE,
-instalar `@capacitor-community/sqlite` + `@capacitor/browser` + secure storage, y `SqliteService` creando el esquema
-v1 en el celular. Es reversible y no toca todavía ninguna pantalla.
+Fase 3: volcar el SDE a SQLite en build (tipos, grupos, categorías, nombres) y hacer el mercado offline-first con la
+caché de precios/historial. Antes, validar en el celular el login real y la persistencia de favoritos (ver
+`docs/HANDOFF.md` §0).

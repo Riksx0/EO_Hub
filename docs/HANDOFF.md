@@ -3,17 +3,17 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-23 (Fase 0 y Fase 1 listas; la Fase 1 solo falta probarla por UI cuando exista login).
+Última actualización: 2026-10-23 (Fases 0, 1 y 2 en código; falta el login real en el celular y la prueba por UI).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Fase 2 — login PKCE**: `AuthService.loginWithEve()` con `@capacitor/browser` + deep link `appUrlOpen`
-   (`eveauth-riksx-eohub://callback`), refresh token en `TokenStoreService`, y borrar el login usuario/contraseña.
-   El `client_id` ya está en `src/environments/`.
-2. **Al terminar la Fase 2, probar favoritos/analyzer desde la UI**: agregar, matar la app, reabrir y ver que sigan.
-   (La capa de datos ya está verificada a nivel SQL en el celular, pero sin login no se puede llegar por pantalla.)
+1. **Probar el login real en el celular**: tocar «ENTRAR CON EVE», autorizar con la cuenta de EVE, ver que vuelva a la
+   app y que al reabrirla (incluso sin red) siga adentro. El flujo está verificado hasta el token endpoint; lo que
+   falta es el canje con un `code` real (el resto se probó con un `code` falso y con `state` inválido).
+2. **Probar favoritos/analyzer desde la UI** (ya con sesión): agregar, matar la app, reabrir y ver que sigan.
+   La capa de datos ya está verificada a nivel SQL en el celular.
 3. **Fase 3**: SDE + mercado offline-first (ver plan §5.1 y §6).
 
 ### Protocolo de contexto (para no re-explicar nada)
@@ -29,19 +29,18 @@ Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 
 App Ionic/Angular 22 + Capacitor 8 (solo Android) para EVE Online: perfil de piloto, mercado de Jita con
 historial/gráficas, favoritos y analyzer, y vinculación de personajes por EVE SSO.
-Hoy depende de un backend PHP + MySQL (XAMPP) que vive en `api-backend/`.
-Decisión tomada: **eliminar el backend**, persistir en **SQLite** en el dispositivo, publicar en **Play Store**.
+**Ya no hay backend**: `api-backend/` (PHP + MySQL/XAMPP) se borró el 2026-10-23; todo vive en **SQLite** en el
+dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play Store**.
 
 ## 2. Lo primero (no técnico, no lo olvides)
 
 1. ~~Rotar el client secret de EVE.~~ ✅ **Hecho (2026-10-23):** el usuario eliminó la aplicación desde el portal de
-   desarrolladores, así que el `client_id` / secret viejo (`REDACTED...`) quedó revocado. El login actual ya no
-   funciona (esperado).
-   **Falta**: crear la **app nueva** para el flujo PKCE, con callback
-   `eveauth-riksx-eohub://callback`, y guardar el nuevo `client_id` en `src/environments/`.
-   El portal de EVE **rechaza schemes arbitrarios** (probado con `io.github.riksx.eomanager://`): solo acepta
-   `https`, `http://localhost` o un scheme que empiece con `eveauth`. Por eso el definitivo es
-   `eveauth-riksx-eohub://callback` y ya no hace falta el redirector estático (ver plan §4).
+   desarrolladores, así que el `client_id` / secret viejo (`REDACTED...`) quedó revocado (el login con el backend viejo
+   dejó de funcionar, que era lo esperado).
+   **App nueva del portal**: callback `eveauth-riksx-eohub://callback` y `client_id` público
+   (`0732006…b675`) en `src/environments/`. El portal de EVE **rechaza schemes arbitrarios** (probado con
+   `io.github.riksx.eomanager://`): solo acepta `https`, `http://localhost` o un scheme que empiece con `eveauth`.
+   Por eso el definitivo es `eveauth-riksx-eohub://callback` y ya no hace falta el redirector estático (ver plan §4).
    El secret viejo sigue en el historial de git: no es explotable (revocado), pero no hay que reutilizarlo.
 2. ~~Confirmar el **applicationId** definitivo.~~ ✅ **Definido (2026-10-23):**
 
@@ -62,11 +61,11 @@ Decisión tomada: **eliminar el backend**, persistir en **SQLite** en el disposi
       sin red siga funcionando; solo un logout explícito vuelve a pedir SSO.
 - [x] **Mercado**: **universo completo de EVE** (definido 2026-10-23). Se retira `MARKET_CATALOG` y se usa el **SDE**
       de CCP volcado a SQLite en build + buscador real (plan §5.1).
-- [ ] `api-backend/`: **por defecto se borra** en Fase 4 (su lógica ya no se usa y el secret está revocado). Confirmar
-      si prefiere archivar en una rama `legacy/php-backend`.
+- [x] **`api-backend/` se borró** (2026-10-23, adelantando parte de la Fase 4). Motivo: el usuario confirmó que el
+      backend viejo no se usa más y el login ya es PKCE contra EVE directo. Queda en el historial de git si alguna vez
+      hace falta consultarlo.
 
-**No quedan decisiones de producto.** Lo único abierto es si `api-backend/` se borra o se archiva, y eso no bloquea
-nada hasta la Fase 4.
+**No quedan decisiones de producto abiertas.**
 
 ## 4. Estado del entorno en esta máquina (Windows 11)
 
@@ -82,6 +81,20 @@ nada hasta la Fase 4.
 
 ### Cambios ya aplicados
 
+- **Fase 2 — login EVE SSO (PKCE) (2026-10-23)**: `src/app/core/auth/pkce.ts` (verifier/challenge/state) y
+  `eve-sso.service.ts` (arma la URL de autorización, canjea el `code` y refresca contra `login.eveonline.com` usando
+  **CapacitorHttp**, porque el endpoint de token no manda CORS a la WebView). `AuthService` se reescribió: `loginWithEve()`
+  (sirve para entrar y para vincular un alt), `handleCallbackUrl()` (lo llama `AppComponent` desde `appUrlOpen` y
+  `getLaunchUrl`), `restoreSession()` (lee `active_character_id` + refresh token y arranca sin red), `getAccessToken()`
+  con refresh perezoso, `logout()` y `deleteAllData()`. El access token vive solo en memoria; el refresh token, en
+  SecureStorage (`eve_refresh_<character_id>`). El guard es **async** y espera `restoreSession()`.
+  Se borró el login usuario/contraseña (y `hashPassword`), se borró `eve-esi.service.ts` (cliente del backend PHP),
+  `CharactersPage` ahora lista los personajes desde SQLite y `tab1` tiene «Borrar todos mis datos».
+  `AndroidManifest.xml` registra el intent-filter del callback (`eveauth-riksx-eohub://callback`).
+  **Verificado en el celular**: el deep link resuelve a `.MainActivity`; la URL de autorización devuelve HTTP 200
+  («Log In»); un deep link con `state` correcto llega al token endpoint (EVE contesta HTTP 500 con un `code` falso y el
+  error se muestra bien); con `state` inválido sale «Respuesta de EVE inválida (state no coincide)»; sin sesión la app
+  abre en `/login`. **Falta el login con una cuenta real.**
 - **Fase 1 — capa de datos (2026-10-23)**: `src/app/core/db/repositories/` con `UserRepository`,
   `CharacterRepository`, `FavoriteRepository`, `AnalyzerRepository`, `MarketCacheRepository` (precios + historial) y
   `SettingsRepository`; `src/app/core/auth/token-store.service.ts` envuelve SecureStorage
@@ -154,17 +167,24 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
 - `npx cap run -l` **no** levanta el dev server: apunta la app a la URL y espera. El `ng serve` va aparte.
 - `cap run -l` reescribe `android/app/src/main/assets/capacitor.config.json` con `server.url` y lo revierte con Ctrl+C.
   Si lo matás a la fuerza, el APK queda apuntando al dev server (revertir con `npx cap sync android`).
-- La app Android **no** usa el `server_ip` del login para nada más que las llamadas al backend PHP; cuando se migre a
-  SQLite ese input desaparece.
+- **El endpoint de token de EVE no manda CORS**: `HttpClient` falla ahí. Usar `CapacitorHttp.post` con
+  `Content-Type: application/x-www-form-urlencoded` y `data` como **objeto** (el plugin lo serializa solo).
+  El de autorización sí es una navegación normal (`@capacitor/browser`), no una llamada XHR.
+- **EVE contesta HTTP 500 (no 400) ante un `code` inválido** en el token endpoint. No confundirlo con un error propio
+  del plugin.
+- **El callback del SSO solo funciona si el `intent-filter` está en el manifest** (`eveauth-riksx-eohub://callback`) y
+  el scheme coincide con el registrado en el portal de EVE. Verificar con
+  `adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d "eveauth-riksx-eohub://callback"`.
+- **`CapacitorHttp` y SecureStorage son nativos**: el login no se puede probar en `ng serve` ni en el navegador.
 
 ## 5. Deuda técnica conocida (a resolver en el plan)
 
-- `AuthService.login()` adivina el `character_id` buscando el username en `/universe/ids/` → datos de corp/sec status
-  incorrectos cuando el nombre no matchea. Se resuelve con SSO.
 - `getFallbackPrice()` y `generateSimulatedHistory()` inventan precios con `Math.random()` cuando ESI tarda >1s.
   Hay que reemplazarlos por caché real en SQLite (Fase 3).
-- `PhotoService` (+ camera/filesystem/pwa-elements) es código muerto del template: se elimina.
-- `hashPassword()` (SHA-256 sin salt) no se usa, pero no debe sobrevivir a la migración.
+- `PhotoService` (+ camera/filesystem/pwa-elements) es código muerto del template: se elimina en Fase 4.
+- Falta el `<queries>` / `network_security_config` de release y revisar `capacitor.config.ts` antes de publicar
+  (Fase 4).
+- El login real con una cuenta de EVE todavía no se probó en el celular (ver §0).
 
 ## 6. Detalle de la Fase 0
 

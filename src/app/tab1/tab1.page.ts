@@ -12,7 +12,8 @@ import {
   IonBadge,
   IonSpinner,
   IonRefresher,
-  IonRefresherContent
+  IonRefresherContent,
+  AlertController
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -67,7 +68,8 @@ export class Tab1Page implements OnInit, OnDestroy {
     private authService: AuthService,
     private marketService: EveMarketService,
     private router: Router,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private alertCtrl: AlertController
   ) {
     addIcons({
       personCircleOutline,
@@ -118,7 +120,7 @@ export class Tab1Page implements OnInit, OnDestroy {
           if (details.securityStatus !== undefined) {
             this.user.securityStatus = details.securityStatus;
           }
-          sessionStorage.setItem('eve_active_session', JSON.stringify(this.user));
+          this.authService.updateProfile(this.user);
           this.cdr.detectChanges();
         }
       });
@@ -198,8 +200,24 @@ export class Tab1Page implements OnInit, OnDestroy {
   }
 
   logout() {
-    this.marketService.clearUserData();
-    this.authService.logout();
+    void this.authService.logout();
+  }
+
+  async deleteAllData() {
+    const alert = await this.alertCtrl.create({
+      header: 'Borrar todos mis datos',
+      message:
+        'Se borran la sesión, los personajes vinculados, los favoritos, el analyzer y la caché de mercado de este dispositivo. Esta acción no se puede deshacer.',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Borrar todo',
+          role: 'destructive',
+          handler: () => void this.authService.deleteAllData(),
+        },
+      ],
+    });
+    await alert.present();
   }
 
   formatIsk(amount?: number | null): string {

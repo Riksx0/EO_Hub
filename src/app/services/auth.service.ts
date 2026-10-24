@@ -1,69 +1,405 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, from, of, forkJoin } from 'rxjs';
-import { map, catchError, switchMap } from 'rxjs/operators';
-import { UserProfile, StoredUser } from '../models/eve-market.model';
+import { firstValueFrom, forkJoin, Observable, of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { Browser } from '@capacitor/browser';
+import { UserProfile } from '../models/eve-market.model';
+import { environment } from '../../environments/environment';
+import { UserRepository } from '../core/db/repositories/user.repository';
+import { CharacterRepository, CharacterRecord } from '../core/db/repositories/character.repository';
+import { SettingsRepository } from '../core/db/repositories/settings.repository';
+import { TokenStoreService } from '../core/auth/token-store.service';
+import { EveSsoError, EveSsoService, EveTokenSet } from '../core/auth/eve-sso.service';
+import { createPkcePair } from '../core/auth/pkce';
+import { SqliteService } from '../core/db/sqlite.service';
 import { EveMarketService } from './eve-market.service';
 
+const ACTIVE_CHARACTER_KEY = 'active_character_id';
+const PROFILE_CACHE_KEY = 'active_profile';
+const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+const TOKEN_MARGIN_MS = 60 * 1000;
+
+export interface LoginResult {
+  success: boolean;
+  user?: UserProfile;
+  /** `true` cuando se vinculó un personaje extra a la sesión ya abierta. */
+  linkedCharacter?: boolean;
+  message?: string;
+}
+
+interface PendingLogin {
+  state: string;
+  verifier: string;
+  resolve: (result: LoginResult) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * Autenticación SSO-only con EVE (PKCE). No hay cuentas locales ni contraseñas.
+ *
+ * - La sesión se restaura desde SQLite (`active_character_id` + refresh token en SecureStorage).
+ * - `loginWithEve()` sirve tanto para entrar como para vincular un alt.
+ * - El access token vive solo en memoria; el refresh token, en SecureStorage.
+ */
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AuthService {
-  private readonly ESI_IDS_URL = 'https://esi.evetech.net/latest/universe/ids/?datasource=tranquility&language=en';
-  private readonly USERS_DB_KEY = 'eve_users_db';
-  private readonly SESSION_KEY = 'eve_active_session';
+  private user: UserProfile | null = null;
+  private userId: number | null = null;
+  private activeCharacterId: number | null = null;
+  private pendingLogin: PendingLogin | null = null;
+  private restorePromise: Promise<boolean> | null = null;
+  private readonly accessTokens = new Map<number, { token: string; expiresAt: number }>();
 
-  constructor(private http: HttpClient, private router: Router, private marketService: EveMarketService) {}
+  constructor(
+    private http: HttpClient,
+    private router: Router,
+    private marketService: EveMarketService,
+    private users: UserRepository,
+    private characters: CharacterRepository,
+    private settings: SettingsRepository,
+    private tokens: TokenStoreService,
+    private sso: EveSsoService,
+    private db: SqliteService,
+  ) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // UTILIDADES
+  // SESIÓN
   // ─────────────────────────────────────────────────────────────────────────────
 
-  /** Hash SHA-256 de la contraseña usando Web Crypto API nativa del navegador */
-  private async hashPassword(password: string): Promise<string> {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(password);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  /** Carga todos los usuarios registrados desde localStorage */
-  private loadUsersDB(): StoredUser[] {
-    try {
-      const raw = localStorage.getItem(this.USERS_DB_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
+  /**
+   * Recupera la sesión guardada (sin red). Si no hay refresh token, devuelve `false`.
+   * El refresh real se hace en segundo plano para no bloquear el arranque.
+   */
+  restoreSession(): Promise<boolean> {
+    if (this.user) {
+      return Promise.resolve(true);
     }
-  }
-
-  /** Guarda el array de usuarios en localStorage */
-  private saveUsersDB(users: StoredUser[]): void {
-    localStorage.setItem(this.USERS_DB_KEY, JSON.stringify(users));
-  }
-
-  /** Construye la URL del portrait usando el proxy Cloudflare (wsrv.nl) */
-  private buildPortraitUrl(characterId?: number, username?: string): string {
-    if (characterId && characterId > 10000) {
-      return `https://wsrv.nl/?url=images.evetech.net/characters/${characterId}/portrait&w=256&h=256`;
+    if (!this.restorePromise) {
+      this.restorePromise = this.doRestoreSession().finally(() => {
+        this.restorePromise = null;
+      });
     }
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(username || 'Pilot')}&background=0284c7&color=ffffff&size=256&bold=true`;
+    return this.restorePromise;
   }
 
-  /** Consulta a la API de ESI de EVE Online para obtener el ID real del personaje a partir de su nombre */
-  getEveCharacterId(username: string): Observable<number | undefined> {
-    return this.http.post<any>(this.ESI_IDS_URL, [username]).pipe(
-      map(res => {
-        if (res && res.characters && res.characters.length > 0) {
-          return res.characters[0].id;
-        }
-        return undefined;
-      }),
-      catchError(() => of(undefined))
+  private async doRestoreSession(): Promise<boolean> {
+    const rawId = await this.settings.get(ACTIVE_CHARACTER_KEY);
+    const characterId = rawId ? Number(rawId) : Number.NaN;
+    if (!Number.isFinite(characterId)) {
+      return false;
+    }
+
+    const character = await this.characters.findById(characterId);
+    if (!character) {
+      return false;
+    }
+
+    const refreshToken = await this.tokens.getRefreshToken(characterId);
+    if (!refreshToken) {
+      return false;
+    }
+
+    const userRow = await this.users.findById(character.user_id);
+    if (!userRow) {
+      return false;
+    }
+
+    const cachedProfile = await this.settings.get(PROFILE_CACHE_KEY);
+    this.user = cachedProfile ? (JSON.parse(cachedProfile) as UserProfile) : this.buildProfile(character);
+    this.userId = userRow.id;
+    this.activeCharacterId = characterId;
+
+    await this.marketService.loadUserData(userRow.username);
+    void this.refreshActiveToken();
+    return true;
+  }
+
+  isLoggedIn(): boolean {
+    return this.user !== null;
+  }
+
+  getUser(): UserProfile | null {
+    return this.user;
+  }
+
+  getActiveCharacterId(): number | null {
+    return this.activeCharacterId;
+  }
+
+  /** Guarda en SQLite los datos de perfil que la UI haya completado. */
+  updateProfile(patch: Partial<UserProfile>): void {
+    if (!this.user) {
+      return;
+    }
+    this.user = { ...this.user, ...patch };
+    void this.settings.set(PROFILE_CACHE_KEY, JSON.stringify(this.user));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // LOGIN / VINCULACIÓN (PKCE)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Abre el login oficial de EVE. Resuelve cuando vuelve el deep link
+   * (`eveauth-riksx-eohub://callback`), lo procesa `handleCallbackUrl()`.
+   * Si ya hay sesión, vincula el personaje a la cuenta actual.
+   */
+  async loginWithEve(): Promise<LoginResult> {
+    if (this.pendingLogin) {
+      return { success: false, message: 'Ya hay un login en curso. Termina ese flujo primero.' };
+    }
+
+    const pkce = await createPkcePair();
+    const url = this.sso.buildAuthorizeUrl(
+      pkce,
+      environment.eve.clientId,
+      environment.eve.callbackUrl,
+      environment.eve.scopes,
     );
+
+    const result = new Promise<LoginResult>((resolve) => {
+      const timer = setTimeout(() => {
+        this.finishPendingLogin({ success: false, message: 'El login con EVE tardó demasiado. Probá de nuevo.' });
+      }, LOGIN_TIMEOUT_MS);
+      this.pendingLogin = { state: pkce.state, verifier: pkce.verifier, resolve, timer };
+    });
+
+    try {
+      await Browser.open({ url });
+    } catch (error) {
+      this.finishPendingLogin({
+        success: false,
+        message: `No se pudo abrir el navegador: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+
+    return result;
   }
+
+  /** Lo llama `AppComponent` desde `appUrlOpen` / `getLaunchUrl`. */
+  async handleCallbackUrl(url: string): Promise<void> {
+    if (!this.pendingLogin) {
+      // La app se reinició en medio del flujo: sin el verifier en memoria no se puede canjear.
+      return;
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return;
+    }
+    if (parsed.protocol !== 'eveauth-riksx-eohub:') {
+      return;
+    }
+
+    const error = parsed.searchParams.get('error');
+    if (error) {
+      this.finishPendingLogin({ success: false, message: parsed.searchParams.get('error_description') ?? error });
+      return;
+    }
+
+    const code = parsed.searchParams.get('code');
+    const state = parsed.searchParams.get('state');
+    const pending = this.pendingLogin;
+    if (!code || !state || state !== pending.state) {
+      this.finishPendingLogin({ success: false, message: 'Respuesta de EVE inválida (state no coincide).' });
+      return;
+    }
+
+    try {
+      const tokenSet = await this.sso.exchangeCode(code, pending.verifier, environment.eve.clientId);
+      const identity = this.sso.decodeIdentity(tokenSet.accessToken);
+      const result = await this.persistLogin(identity.characterId, identity.characterName, tokenSet);
+      this.finishPendingLogin(result);
+    } catch (error) {
+      const message = error instanceof EveSsoError ? error.message : 'No se pudo completar el login con EVE.';
+      this.finishPendingLogin({ success: false, message });
+    }
+  }
+
+  private finishPendingLogin(result: LoginResult): void {
+    const pending = this.pendingLogin;
+    if (!pending) {
+      return;
+    }
+    clearTimeout(pending.timer);
+    this.pendingLogin = null;
+    void Browser.close().catch(() => undefined);
+    pending.resolve(result);
+  }
+
+  private async persistLogin(characterId: number, characterName: string, tokenSet: EveTokenSet): Promise<LoginResult> {
+    const linking = this.user !== null;
+    const name = characterName || `Character ${characterId}`;
+    const existing = await this.characters.findById(characterId);
+
+    const userId = linking && this.userId !== null ? this.userId : await this.users.ensure(name);
+    const hasOtherCharacters = (await this.characters.listByUser(userId)).length > 0;
+
+    await this.characters.save({
+      characterId,
+      userId,
+      characterName: name,
+      accountLabel: existing?.account_label ?? (hasOtherCharacters ? 'Alt' : 'Main'),
+      scopes: tokenSet.scopes.join(' '),
+      tokenExpiresAt: tokenSet.expiresAt,
+    });
+
+    if (tokenSet.refreshToken) {
+      await this.tokens.saveRefreshToken(characterId, tokenSet.refreshToken);
+    }
+    this.cacheAccessToken(characterId, tokenSet);
+
+    if (linking) {
+      return { success: true, user: this.user ?? undefined, linkedCharacter: true, message: `${name} vinculado.` };
+    }
+
+    await this.characters.setMain(userId, characterId);
+    const profile = await this.buildProfileFromEsi(characterId, name);
+    this.user = profile;
+    this.userId = userId;
+    this.activeCharacterId = characterId;
+    await this.settings.set(ACTIVE_CHARACTER_KEY, String(characterId));
+    await this.settings.set(PROFILE_CACHE_KEY, JSON.stringify(profile));
+    await this.marketService.loadUserData(profile.username);
+
+    return { success: true, user: profile, message: `Bienvenido, ${name}.` };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // TOKENS
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /** Access token vigente del personaje (refresca si hace falta). */
+  async getAccessToken(characterId = this.activeCharacterId): Promise<string | null> {
+    if (characterId === null) {
+      return null;
+    }
+
+    const cached = this.accessTokens.get(characterId);
+    if (cached && cached.expiresAt - TOKEN_MARGIN_MS > Date.now()) {
+      return cached.token;
+    }
+
+    const tokenSet = await this.refreshCharacterToken(characterId);
+    return tokenSet?.accessToken ?? null;
+  }
+
+  private async refreshActiveToken(): Promise<void> {
+    if (this.activeCharacterId !== null) {
+      await this.refreshCharacterToken(this.activeCharacterId);
+    }
+  }
+
+  private async refreshCharacterToken(characterId: number): Promise<EveTokenSet | null> {
+    const refreshToken = await this.tokens.getRefreshToken(characterId);
+    if (!refreshToken) {
+      return null;
+    }
+
+    try {
+      const tokenSet = await this.sso.refresh(refreshToken, environment.eve.clientId);
+      if (tokenSet.refreshToken) {
+        await this.tokens.saveRefreshToken(characterId, tokenSet.refreshToken);
+      }
+      await this.characters.updateTokenExpiry(characterId, tokenSet.expiresAt);
+      this.cacheAccessToken(characterId, tokenSet);
+      return tokenSet;
+    } catch (error) {
+      if (error instanceof EveSsoError && error.status >= 400 && error.status < 500) {
+        // Refresh token revocado/vencido: hay que volver a pasar por SSO.
+        await this.tokens.deleteRefreshToken(characterId);
+      }
+      return null;
+    }
+  }
+
+  private cacheAccessToken(characterId: number, tokenSet: EveTokenSet): void {
+    this.accessTokens.set(characterId, {
+      token: tokenSet.accessToken,
+      expiresAt: new Date(tokenSet.expiresAt).getTime(),
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // PERSONAJES
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  listCharacters(): Promise<CharacterRecord[]> {
+    return this.userId === null ? Promise.resolve([]) : this.characters.listByUser(this.userId);
+  }
+
+  async removeCharacter(characterId: number): Promise<void> {
+    await this.tokens.deleteRefreshToken(characterId);
+    await this.characters.remove(characterId);
+    this.accessTokens.delete(characterId);
+
+    if (this.activeCharacterId === characterId) {
+      this.activeCharacterId = null;
+      await this.settings.remove(ACTIVE_CHARACTER_KEY);
+      await this.logout();
+    }
+  }
+
+  async updateCharacterLabel(characterId: number, label: string): Promise<void> {
+    await this.characters.updateLabel(characterId, label);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // LOGOUT / BORRADO TOTAL
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /** Logout explícito: borra los refresh tokens para que la próxima entrada pida SSO. */
+  async logout(): Promise<void> {
+    if (this.userId !== null) {
+      const characters = await this.characters.listByUser(this.userId);
+      for (const character of characters) {
+        await this.tokens.deleteRefreshToken(character.character_id);
+      }
+    }
+
+    this.accessTokens.clear();
+    this.user = null;
+    this.userId = null;
+    this.activeCharacterId = null;
+    await this.settings.remove(ACTIVE_CHARACTER_KEY);
+    await this.settings.remove(PROFILE_CACHE_KEY);
+    this.marketService.clearUserData();
+    await this.router.navigate(['/login']);
+  }
+
+  /** Requisito de Play Store: borra DB local + SecureStorage. */
+  async deleteAllData(): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const table of [
+        'favorites',
+        'analyzer_items',
+        'characters',
+        'users',
+        'market_cache',
+        'price_history',
+        'settings',
+      ]) {
+        await tx.run(`DELETE FROM ${table}`);
+      }
+    });
+
+    await this.tokens.clearAll();
+    this.accessTokens.clear();
+    this.user = null;
+    this.userId = null;
+    this.activeCharacterId = null;
+    this.marketService.clearUserData();
+    await this.router.navigate(['/login']);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // ESI PÚBLICO (perfil)
+  // ─────────────────────────────────────────────────────────────────────────────
 
   /** Obtiene datos de Corporación, Alianza y Security Status desde la API de ESI */
   fetchCharacterDetails(characterId: number): Observable<{
@@ -76,207 +412,73 @@ export class AuthService {
     securityStatus?: number;
   }> {
     return this.http.get<any>(`https://esi.evetech.net/latest/characters/${characterId}/?datasource=tranquility`).pipe(
-      switchMap(charInfo => {
-        const secStatus = charInfo.security_status !== undefined ? Number(charInfo.security_status.toFixed(1)) : 5.0;
+      switchMap((charInfo) => {
+        const secStatus =
+          charInfo.security_status !== undefined ? Number(charInfo.security_status.toFixed(1)) : undefined;
         const corpId = charInfo.corporation_id;
         const allianceId = charInfo.alliance_id;
 
         const corp$ = corpId
-          ? this.http.get<any>(`https://esi.evetech.net/latest/corporations/${corpId}/?datasource=tranquility`).pipe(
-              map(c => ({ name: c.name as string, id: corpId })),
-              catchError(() => of(undefined))
-            )
+          ? this.http
+              .get<any>(`https://esi.evetech.net/latest/corporations/${corpId}/?datasource=tranquility`)
+              .pipe(
+                map((c) => ({ name: c.name as string, id: corpId })),
+                catchError(() => of(undefined)),
+              )
           : of(undefined);
 
         const alliance$ = allianceId
-          ? this.http.get<any>(`https://esi.evetech.net/latest/alliances/${allianceId}/?datasource=tranquility`).pipe(
-              map(a => ({ name: a.name as string, id: allianceId })),
-              catchError(() => of(undefined))
-            )
+          ? this.http
+              .get<any>(`https://esi.evetech.net/latest/alliances/${allianceId}/?datasource=tranquility`)
+              .pipe(
+                map((a) => ({ name: a.name as string, id: allianceId })),
+                catchError(() => of(undefined)),
+              )
           : of(undefined);
 
         return forkJoin([corp$, alliance$]).pipe(
-          map(([corp, alliance]) => {
-            return {
-              securityStatus: secStatus,
-              corporation: corp?.name,
-              corporationId: corp?.id,
-              corporationLogoUrl: corp?.id ? `https://wsrv.nl/?url=images.evetech.net/corporations/${corp.id}/logo&w=64&h=64` : undefined,
-              alliance: alliance?.name,
-              allianceId: alliance?.id,
-              allianceLogoUrl: alliance?.id ? `https://wsrv.nl/?url=images.evetech.net/alliances/${alliance.id}/logo&w=64&h=64` : undefined,
-            };
-          })
+          map(([corp, alliance]) => ({
+            securityStatus: secStatus,
+            corporation: corp?.name,
+            corporationId: corp?.id,
+            corporationLogoUrl: corp?.id
+              ? `https://wsrv.nl/?url=images.evetech.net/corporations/${corp.id}/logo&w=64&h=64`
+              : undefined,
+            alliance: alliance?.name,
+            allianceId: alliance?.id,
+            allianceLogoUrl: alliance?.id
+              ? `https://wsrv.nl/?url=images.evetech.net/alliances/${alliance.id}/logo&w=64&h=64`
+              : undefined,
+          })),
         );
       }),
-      catchError(() => of({}))
+      catchError(() => of({})),
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // REGISTRO
-  // ─────────────────────────────────────────────────────────────────────────────
-
-  // o tu IP local para probar en XAMPP (ej: http://<LAN-IP>/api-backend)
-  get API_URL(): string {
-    const ip = this.getServerIp();
-    return `http://${ip}/api`;
+  private async buildProfileFromEsi(characterId: number, characterName: string): Promise<UserProfile> {
+    const details = await firstValueFrom(this.fetchCharacterDetails(characterId));
+    return {
+      username: characterName,
+      characterId,
+      portraitUrl: this.buildPortraitUrl(characterId, characterName),
+      ...details,
+    };
   }
 
-  getServerIp(): string {
-    return localStorage.getItem('server_ip') || 'localhost';
+  private buildProfile(character: CharacterRecord): UserProfile {
+    return {
+      username: character.character_name,
+      characterId: character.character_id,
+      portraitUrl: this.buildPortraitUrl(character.character_id, character.character_name),
+    };
   }
 
-  setServerIp(ip: string): void {
-    if (ip) {
-      localStorage.setItem('server_ip', ip);
-    } else {
-      localStorage.removeItem('server_ip');
+  /** Construye la URL del portrait usando el proxy Cloudflare (wsrv.nl) */
+  private buildPortraitUrl(characterId?: number, username?: string): string {
+    if (characterId && characterId > 10000) {
+      return `https://wsrv.nl/?url=images.evetech.net/characters/${characterId}/portrait&w=256&h=256`;
     }
-  }
-
-
-  /**
-   * Registra un nuevo usuario en la base de datos PHP:
-   */
-  register(username: string, password: string): Observable<{ success: boolean; message: string }> {
-    const trimmedUser = username.trim();
-
-    if (!trimmedUser || !password) {
-      return of({ success: false, message: 'Usuario y contraseña son requeridos.' });
-    }
-
-    if (password.length < 4) {
-      return of({ success: false, message: 'La contraseña debe tener al menos 4 caracteres.' });
-    }
-
-    // Enviamos directamente el nombre de piloto y contraseña al backend
-    const payload = { username: trimmedUser, password: password };
-
-    return this.http.post<any>(`${this.API_URL}/register.php`, payload).pipe(
-      map(res => {
-        if (res.status === 'success') {
-          return { success: true, message: `¡Piloto ${trimmedUser} registrado correctamente en la base de datos!` };
-        }
-        return { success: false, message: res.message || 'Error al registrar.' };
-      }),
-      catchError(err => {
-        console.error('Error en registro PHP:', err);
-        return of({ success: false, message: 'Error de conexión con el servidor de la base de datos.' });
-      })
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // LOGIN
-  // ─────────────────────────────────────────────────────────────────────────────
-
-  /**
-   * Inicia sesión verificando en la base de datos PHP.
-   */
-  login(username: string, password: string): Observable<{ success: boolean; user?: UserProfile; message?: string }> {
-    const trimmedUser = username.trim();
-
-    if (!trimmedUser || !password) {
-      return of({ success: false, message: 'Por favor ingresa tu nombre de piloto y contraseña.' });
-    }
-
-    const payload = { username: trimmedUser, password: password };
-
-    return this.http.post<any>(`${this.API_URL}/login.php`, payload).pipe(
-      switchMap(res => {
-        if (res.status === 'success' && res.user) {
-          return this.getEveCharacterId(trimmedUser).pipe(
-            switchMap(charId => {
-              if (charId) {
-                return this.fetchCharacterDetails(charId).pipe(
-                  map(details => {
-                    const userProfile: UserProfile = {
-                      app_user_id: res.user.id ? Number(res.user.id) : undefined,
-                      username: res.user.username || trimmedUser,
-                      characterId: charId,
-                      portraitUrl: this.buildPortraitUrl(charId, trimmedUser),
-                      corporation: details.corporation,
-                      corporationId: details.corporationId,
-                      corporationLogoUrl: details.corporationLogoUrl,
-                      alliance: details.alliance,
-                      allianceId: details.allianceId,
-                      allianceLogoUrl: details.allianceLogoUrl,
-                      securityStatus: details.securityStatus ?? 5.0
-                    };
-                    sessionStorage.setItem(this.SESSION_KEY, JSON.stringify(userProfile));
-                    return { success: true, user: userProfile, message: 'Login exitoso.' };
-                  })
-                );
-              } else {
-                const userProfile: UserProfile = {
-                  app_user_id: res.user.id ? Number(res.user.id) : undefined,
-                  username: res.user.username || trimmedUser,
-                  portraitUrl: this.buildPortraitUrl(undefined, trimmedUser),
-                  corporation: 'Piloto Independiente',
-                  securityStatus: 5.0
-                };
-                sessionStorage.setItem(this.SESSION_KEY, JSON.stringify(userProfile));
-                return of({ success: true, user: userProfile, message: 'Login exitoso.' });
-              }
-            })
-          );
-        }
-        return of({ success: false, message: res.message || 'Credenciales incorrectas.' });
-      }),
-      catchError(err => {
-        console.error('Error en login PHP:', err);
-        return of({ success: false, message: 'Error de conexión con el servidor de la base de datos.' });
-      })
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // SESIÓN
-  // ─────────────────────────────────────────────────────────────────────────────
-
-  /** Cierra sesión: elimina la sesión y limpia datos del usuario */
-  logout(): void {
-    // eliminar sesión del storage
-    sessionStorage.removeItem(this.SESSION_KEY);
-    // resetear estado interno del market service (favoritos/analyzer viven en SQLite)
-    this.marketService.clearUserData();
-    // redirigir a login
-    this.router.navigate(['/login']);
-  }
-
-  /** Verifica si hay una sesión activa (solo en sessionStorage) */
-  isLoggedIn(): boolean {
-    return !!sessionStorage.getItem(this.SESSION_KEY);
-  }
-
-  /** Obtiene el perfil del usuario de la sesión activa */
-  getUser(): UserProfile | null {
-    try {
-      const raw = sessionStorage.getItem(this.SESSION_KEY);
-      if (!raw) return null;
-      const user: UserProfile = JSON.parse(raw);
-      if (user.characterId && user.characterId <= 10000) {
-        delete user.characterId;
-      }
-      user.portraitUrl = this.buildPortraitUrl(user.characterId, user.username);
-      return user;
-    } catch {
-      return null;
-    }
-  }
-
-  /** Retorna el nombre de usuario de la sesión activa (para claves de datos) */
-  getCurrentUsername(): string {
-    const user = this.getUser();
-    return user ? user.username.toLowerCase() : '';
-  }
-
-  /** Retorna todos los usuarios registrados (sin contraseñas) */
-  getRegisteredUsers(): { username: string; registeredAt: string }[] {
-    return this.loadUsersDB().map(u => ({
-      username: u.username,
-      registeredAt: u.registeredAt
-    }));
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(username || 'Pilot')}&background=0284c7&color=ffffff&size=256&bold=true`;
   }
 }

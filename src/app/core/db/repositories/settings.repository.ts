@@ -18,7 +18,11 @@ export class SettingsRepository {
 
   async getAll(): Promise<Record<string, string>> {
     const rows = await this.db.query<{ key: string; value: string }>(`SELECT key, value FROM settings`);
-    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+    const settings: Record<string, string> = {};
+    for (const row of rows) {
+      settings[row.key] = row.value;
+    }
+    return settings;
   }
 
   async set(key: string, value: string): Promise<void> {

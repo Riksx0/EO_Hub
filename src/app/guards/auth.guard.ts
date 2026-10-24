@@ -2,14 +2,17 @@ import { inject } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-export const authGuard: CanActivateFn = (route, state) => {
+/**
+ * Con SSO-only la sesión vive en SQLite: hay que restaurarla antes de decidir.
+ * Es async a propósito (leer `active_character_id` + refresh token).
+ */
+export const authGuard: CanActivateFn = async () => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (authService.isLoggedIn()) {
-    return true; // Permite el acceso
-  } else {
-    router.navigate(['/login']); // Bloquea y redirige
-    return false;
+  if (await authService.restoreSession()) {
+    return true;
   }
+
+  return router.createUrlTree(['/login']);
 };

@@ -22,6 +22,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Callback del SSO de EVE (PKCE). Debe coincidir con el registrado en el portal:
+                 eveauth-riksx-eohub://callback -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eveauth-riksx-eohub" android:host="callback" />
+            </intent-filter>
+
         </activity>
 
         <provider

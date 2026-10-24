@@ -3,7 +3,6 @@ import { IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel } from '@ionic/angu
 import { addIcons } from 'ionicons';
 import { personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline, peopleOutline } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
-import { EveMarketService } from '../services/eve-market.service';
 
 @Component({
   selector: 'app-tabs',
@@ -13,15 +12,11 @@ import { EveMarketService } from '../services/eve-market.service';
   imports: [IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel],
 })
 export class TabsPage {
-  constructor(
-    private authService: AuthService,
-    private marketService: EveMarketService
-  ) {
+  constructor(private authService: AuthService) {
     addIcons({ personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline, peopleOutline });
   }
 
   logout() {
-    this.marketService.clearUserData();
-    this.authService.logout();
+    void this.authService.logout();
   }
 }
