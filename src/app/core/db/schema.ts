@@ -9,7 +9,7 @@
  */
 
 export const DB_NAME = 'eohub';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const SCHEMA_V1 = `
 PRAGMA foreign_keys = ON;
@@ -149,4 +149,18 @@ CREATE INDEX IF NOT EXISTS idx_groups_category   ON groups (category_id);
 CREATE INDEX IF NOT EXISTS idx_market_groups_parent ON market_groups (parent_id);
 
 INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '2');
+`;
+
+/**
+ * v3 — origen del precio cacheado (Fase 3, mercado offline-first).
+ *
+ * `market_cache` guarda si el dato salió de las órdenes de Jita 4-4 o del
+ * promedio regional de 24 h (ítems como PLEX, que no tienen órdenes en The Forge).
+ * Sin esta columna, al leer la caché offline no se puede saber si corresponde
+ * mostrar «sell/buy» o un único «precio promedio».
+ */
+export const SCHEMA_V3 = `
+ALTER TABLE market_cache ADD COLUMN source TEXT NOT NULL DEFAULT 'orders';
+
+INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '3');
 `;

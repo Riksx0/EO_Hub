@@ -8,6 +8,8 @@ export interface MarketCacheRecord {
   buy_max: number | null;
   sell_volume: number | null;
   buy_volume: number | null;
+  /** `orders` (Jita 4-4) o `average` (promedio regional de 24 h). */
+  source: 'orders' | 'average';
   fetched_at: string;
   expires_at: string;
 }
@@ -54,8 +56,8 @@ export class MarketCacheRepository {
   async put(record: MarketCacheRecord): Promise<void> {
     await this.db.run(
       `INSERT OR REPLACE INTO market_cache
-         (type_id, region_id, sell_min, buy_max, sell_volume, buy_volume, fetched_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (type_id, region_id, sell_min, buy_max, sell_volume, buy_volume, source, fetched_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         record.type_id,
         record.region_id,
@@ -63,6 +65,7 @@ export class MarketCacheRepository {
         record.buy_max,
         record.sell_volume,
         record.buy_volume,
+        record.source,
         record.fetched_at,
         record.expires_at,
       ],
@@ -71,6 +74,31 @@ export class MarketCacheRepository {
 
   async deleteExpired(now = new Date()): Promise<void> {
     await this.db.run(`DELETE FROM market_cache WHERE expires_at <= ?`, [now.toISOString()]);
+  }
+
+  /** Última vez que se guardó un precio real (ISO 8601), o `null` si nunca hubo red. */
+  async lastFetchedAt(): Promise<string | null> {
+    const rows = await this.db.query<{ at: string | null }>(
+      `SELECT MAX(fetched_at) AS at FROM market_cache`,
+    );
+    return rows[0]?.at ?? null;
+  }
+
+  /** Cuándo se bajó el historial de un tipo y cuántos puntos hay guardados. */
+  async historyInfo(
+    typeId: number,
+    regionId: number,
+  ): Promise<{ fetchedAt: string | null; count: number }> {
+    const rows = await this.db.query<{ at: string | null; total: number }>(
+      `SELECT MAX(fetched_at) AS at, COUNT(*) AS total
+         FROM price_history
+        WHERE type_id = ? AND region_id = ?`,
+      [typeId, regionId],
+    );
+    return {
+      fetchedAt: rows[0]?.at ?? null,
+      count: Number(rows[0]?.total ?? 0),
+    };
   }
 
   /** Inserta/actualiza un lote de historial en una transacción. */

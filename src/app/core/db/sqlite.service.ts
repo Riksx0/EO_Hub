@@ -5,7 +5,7 @@ import {
   SQLiteDBConnection,
   capSQLiteChanges,
 } from '@capacitor-community/sqlite';
-import { DB_NAME, SCHEMA_VERSION, SCHEMA_V1, SCHEMA_V2 } from './schema';
+import { DB_NAME, SCHEMA_VERSION, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from './schema';
 
 /**
  * Conexión de trabajo dentro de una transacción. `run`/`query` van con
@@ -121,6 +121,9 @@ export class SqliteService {
     }
     if (current < 2) {
       await db.execute(SCHEMA_V2);
+    }
+    if (current < 3) {
+      await db.execute(SCHEMA_V3);
     }
 
     const applied = await this.readVersion(db);

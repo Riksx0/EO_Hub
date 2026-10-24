@@ -18,13 +18,19 @@ export interface EveCategory {
 
 export interface MarketPrice {
   typeId: number;
-  sellMin: number;
-  buyMax: number;
+  sellMin?: number;
+  buyMax?: number;
   sellVolume?: number;
   buyVolume?: number;
   averagePrice?: number;
   lastUpdated: string;
   stationName?: string;
+  /** Origen del dato: órdenes reales de Jita o promedio regional (ítems sin órdenes). */
+  source: 'orders' | 'average';
+  /** Momento (ISO 8601) en que ESI devolvió el dato. */
+  fetchedAt: string;
+  /** `true` si se muestra un dato guardado (sin red o vencido). */
+  stale: boolean;
 }
 
 export interface PriceHistoryPoint {

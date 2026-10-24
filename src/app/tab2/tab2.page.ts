@@ -35,12 +35,15 @@ import {
   storefrontOutline,
   sparklesOutline,
   informationCircleOutline,
-  checkmarkCircleOutline
+  checkmarkCircleOutline,
+  cloudOfflineOutline,
+  timeOutline
 } from 'ionicons/icons';
 import { EveMarketService } from '../services/eve-market.service';
 import { AuthService } from '../services/auth.service';
 import { CatalogService } from '../core/catalog/catalog.service';
 import { EveItem, MarketPrice } from '../models/eve-market.model';
+import { relativeTime } from '../core/util/time';
 import { Router } from '@angular/router';
 
 interface GroupNode {
@@ -90,6 +93,7 @@ export class Tab2Page implements OnInit {
   selectedItem: EveItem | null = null;
   selectedPrice: MarketPrice | null = null;
   loadingPrice: boolean = false;
+  priceUnavailable: boolean = false;
 
   loadingCatalog: boolean = false;
   catalogProgress: number = 0;
@@ -125,7 +129,9 @@ export class Tab2Page implements OnInit {
       storefrontOutline,
       sparklesOutline,
       informationCircleOutline,
-      checkmarkCircleOutline
+      checkmarkCircleOutline,
+      cloudOfflineOutline,
+      timeOutline
     });
   }
 
@@ -136,6 +142,9 @@ export class Tab2Page implements OnInit {
 
   ionViewWillEnter() {
     this.ensureUserData();
+    if (this.selectedItem && this.priceUnavailable) {
+      void this.loadSelectedPrice(this.selectedItem, false);
+    }
   }
 
   private ensureUserData() {
@@ -248,20 +257,40 @@ export class Tab2Page implements OnInit {
   selectItem(item: EveItem) {
     this.selectedItem = item;
     this.selectedPrice = null;
+    this.priceUnavailable = false;
     this.loadingPrice = true;
     this.cdr.detectChanges();
 
-    this.marketService.getMarketPrice(item.typeId).subscribe({
-      next: (price) => {
-        this.selectedPrice = price;
-        this.loadingPrice = false;
-        this.cdr.detectChanges();
-      },
-      error: () => {
+    void this.loadSelectedPrice(item, false);
+  }
+
+  private async loadSelectedPrice(item: EveItem, force: boolean) {
+    this.loadingPrice = true;
+    this.priceUnavailable = false;
+    this.cdr.detectChanges();
+
+    try {
+      const price = await this.marketService.getMarketPrice(item.typeId, { force });
+      if (this.selectedItem?.typeId !== item.typeId) {
+        return;
+      }
+      this.selectedPrice = price;
+    } catch {
+      if (this.selectedItem?.typeId !== item.typeId) {
+        return;
+      }
+      this.selectedPrice = null;
+      this.priceUnavailable = true;
+    } finally {
+      if (this.selectedItem?.typeId === item.typeId) {
         this.loadingPrice = false;
         this.cdr.detectChanges();
       }
-    });
+    }
+  }
+
+  priceAge(iso?: string | null): string {
+    return relativeTime(iso);
   }
 
   isFavorite(typeId?: number): boolean {
@@ -306,7 +335,7 @@ export class Tab2Page implements OnInit {
   }
 
   formatIsk(amount?: number | null): string {
-    if (amount === undefined || amount === null) return '0.00 ISK';
+    if (amount === undefined || amount === null) return '—';
     if (amount >= 1000000000) {
       return (amount / 1000000000).toFixed(2) + ' B ISK';
     }

@@ -26,17 +26,22 @@ import {
   cartOutline,
   storefrontOutline,
   shieldCheckmarkOutline,
-  trashOutline
+  trashOutline,
+  cloudOfflineOutline,
+  timeOutline
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { EveMarketService } from '../services/eve-market.service';
 import { EveItem, MarketPrice, UserProfile } from '../models/eve-market.model';
+import { relativeTime, formatDateTime } from '../core/util/time';
 import { Subscription } from 'rxjs';
 
 interface FavoriteWithPrice {
   item: EveItem;
   price?: MarketPrice;
   loading: boolean;
+  /** `true` si no hay precio (nunca hubo red) o el ítem no tiene mercado. */
+  unavailable?: boolean;
 }
 
 @Component({
@@ -62,6 +67,9 @@ interface FavoriteWithPrice {
 export class Tab1Page implements OnInit, OnDestroy {
   user: UserProfile | null = null;
   favorites: FavoriteWithPrice[] = [];
+  offline = false;
+  lastSyncAt: string | null = null;
+  private wasOffline = false;
   private sub = new Subscription();
 
   constructor(
@@ -81,17 +89,43 @@ export class Tab1Page implements OnInit, OnDestroy {
       cartOutline,
       storefrontOutline,
       shieldCheckmarkOutline,
-      trashOutline
+      trashOutline,
+      cloudOfflineOutline,
+      timeOutline
     });
   }
 
   ngOnInit() {
     this.loadUserData();
+    this.wasOffline = this.marketService.isOffline();
+    this.offline = this.wasOffline;
+
     this.sub.add(
       this.marketService.favorites$.subscribe(items => {
         this.updateFavoritePrices(items);
       })
     );
+
+    this.sub.add(
+      this.marketService.offline$.subscribe(offline => {
+        const reconnected = this.wasOffline && !offline;
+        this.wasOffline = offline;
+        this.offline = offline;
+        this.cdr.detectChanges();
+        if (reconnected) {
+          void this.loadPrices(false);
+        }
+      })
+    );
+
+    this.sub.add(
+      this.marketService.lastSync$.subscribe(at => {
+        this.lastSyncAt = at;
+        this.cdr.detectChanges();
+      })
+    );
+
+    void this.marketService.refreshLastSync();
   }
 
   ionViewWillEnter() {
@@ -150,36 +184,60 @@ export class Tab1Page implements OnInit, OnDestroy {
       return {
         item,
         price: existing?.price,
+        unavailable: existing?.unavailable,
         loading: !existing?.price
       };
     });
     this.cdr.detectChanges();
-
-    this.favorites.forEach(fav => {
-      this.marketService.getMarketPrice(fav.item.typeId).subscribe(price => {
-        fav.price = price;
-        fav.loading = false;
-        this.cdr.detectChanges();
-      });
-    });
+    void this.loadPrices(false);
   }
 
-  refreshPrices(event?: any) {
-    this.favorites.forEach(fav => {
+  /** Pide los precios reales (o la caché) de todos los favoritos en paralelo. */
+  private async loadPrices(force: boolean) {
+    const items = [...this.favorites];
+    await Promise.all(items.map(async fav => {
       fav.loading = true;
-      this.marketService.getMarketPrice(fav.item.typeId).subscribe(price => {
-        fav.price = price;
+      this.cdr.detectChanges();
+      try {
+        fav.price = await this.marketService.getMarketPrice(fav.item.typeId, { force });
+        fav.unavailable = false;
+      } catch {
+        fav.unavailable = true;
+      } finally {
         fav.loading = false;
         this.cdr.detectChanges();
-      });
-    });
+      }
+    }));
+  }
 
+  async refreshPrices(event?: any) {
+    await this.loadPrices(true);
+    await this.marketService.refreshLastSync();
     if (event) {
-      setTimeout(() => {
-        event.target.complete();
-        this.cdr.detectChanges();
-      }, 800);
+      event.target.complete();
+      this.cdr.detectChanges();
     }
+  }
+
+  /** «actualizado hace 5 min» / «dato guardado hace 2 h». */
+  priceAge(iso?: string | null): string {
+    return relativeTime(iso);
+  }
+
+  get lastSyncLabel(): string {
+    if (!this.lastSyncAt) {
+      return 'nunca';
+    }
+    const relative = relativeTime(this.lastSyncAt);
+    const absolute = formatDateTime(this.lastSyncAt);
+    return `${relative} (${absolute})`;
+  }
+
+  get offlineMessage(): string {
+    if (!this.lastSyncAt) {
+      return 'Todavía no hay precios guardados en este dispositivo.';
+    }
+    return `Los precios son de la última vez que tuviste internet: ${this.lastSyncLabel}.`;
   }
 
   removeFavorite(item: EveItem, event: Event) {
@@ -221,7 +279,7 @@ export class Tab1Page implements OnInit, OnDestroy {
   }
 
   formatIsk(amount?: number | null): string {
-    if (amount === undefined || amount === null) return '0.00 ISK';
+    if (amount === undefined || amount === null) return '—';
     if (amount >= 1000000000) {
       return (amount / 1000000000).toFixed(2) + ' B ISK';
     }

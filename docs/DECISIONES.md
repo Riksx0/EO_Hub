@@ -7,6 +7,26 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-24 — Fase 3 (mercado offline-first)
+
+- **Precio real = órdenes de Jita 4-4**: sell mínimo y buy máximo de la estación `60003760`, recorriendo todas las
+  páginas de `X-Pages`. Si el ítem **no tiene órdenes regionales** (PLEX), se usa el `average_price` de
+  `/markets/prices/`. Motivo: el precio anterior no coincidía con otras apps porque `getFallbackPrice()` inventaba
+  valores y el `timeout(1000)` casi siempre caía en ese fallback.
+- **Se eliminan los precios simulados**: sin red se muestra el último dato real guardado, marcado como
+  «Dato guardado hace X»; si nunca hubo red, estado vacío («Sin precio guardado»). Motivo: un precio inventado es peor
+  que no mostrar precio.
+- **Caché en SQLite con TTL**: `market_cache` 5 min y `price_history` 24 h (hasta 400 días por tipo). Las filas
+  vencidas **no se borran**: son la fuente del modo offline. Motivo: cumplir «usar el último precio de cuando hubo
+  internet» sin depender de memoria en RAM.
+- **Esquema v3: `market_cache.source`** (`orders` | `average`). Motivo: al leer la caché offline hay que saber si
+  corresponde mostrar sell/buy o un único precio promedio (PLEX).
+- **Detección de offline con `@capacitor/network`**, no `navigator.onLine`. Motivo: en el WebView de Android
+  `navigator.onLine` seguía en `true` con modo avión activo; el plugin usa `ConnectivityManager`.
+- **Banner en `tab1`** («Aplicación en modo Offline — los precios son de la última vez que tuviste internet») con la
+  antigüedad del último `market_cache.fetched_at`. Motivo: pedido explícito del usuario; el aviso va en la página
+  principal y no en cada tarjeta.
+
 ## 2026-10-24 — Fase 3 (catálogo)
 
 - **El SDE se importa a la misma DB (`eohub`), desde un asset JSONL, no como `.db` aparte.** Motivo: en Android el

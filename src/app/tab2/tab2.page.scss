@@ -162,6 +162,38 @@
       font-size: 12px;
     }
 
+    .price-age {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 8px;
+      font-size: 10px;
+      color: #94a3b8;
+
+      ion-icon {
+        font-size: 12px;
+      }
+    }
+
+    .price-unavailable-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      color: #fbbf24;
+      font-size: 11px;
+      line-height: 1.35;
+
+      ion-icon {
+        font-size: 18px;
+        flex-shrink: 0;
+      }
+    }
+
     .action-buttons-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;

@@ -77,6 +77,10 @@
             <ion-spinner name="crescent" color="primary"></ion-spinner>
             <span>Calculando serie histórica en Jita...</span>
           </div>
+          <div class="history-empty" *ngIf="!loadingChart && historyUnavailable">
+            <ion-icon name="cloud-offline-outline"></ion-icon>
+            <span>Sin historial guardado para este ítem. Conectate a internet una vez para descargarlo.</span>
+          </div>
           <canvas #trendCanvas></canvas>
         </div>
 
@@ -84,15 +88,15 @@
         <div class="metrics-grid">
           <div class="metric-card">
             <span class="m-label">Precio Actual Prom.</span>
-            <span class="m-value current">{{ formatIsk(currentAveragePrice) }}</span>
+            <span class="m-value current">{{ historyUnavailable ? '—' : formatIsk(currentAveragePrice) }}</span>
           </div>
           <div class="metric-card">
             <span class="m-label">Máximo del Período</span>
-            <span class="m-value high">{{ formatIsk(highestPeriodPrice) }}</span>
+            <span class="m-value high">{{ historyUnavailable ? '—' : formatIsk(highestPeriodPrice) }}</span>
           </div>
           <div class="metric-card">
             <span class="m-label">Mínimo del Período</span>
-            <span class="m-value low">{{ formatIsk(lowestPeriodPrice) }}</span>
+            <span class="m-value low">{{ historyUnavailable ? '—' : formatIsk(lowestPeriodPrice) }}</span>
           </div>
         </div>
 

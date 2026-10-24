@@ -36,7 +36,7 @@
         </div>
       </div>
 
-      <div class="pricing-container" *ngIf="!loadingPrice; else loadingPriceTpl">
+      <div class="pricing-container" *ngIf="!loadingPrice && !priceUnavailable">
         <div class="market-hub-tag">
           <ion-icon name="storefront-outline"></ion-icon>
           <span>{{ selectedPrice?.stationName || 'Jita IV - Moon 4 (The Forge)' }}</span>
@@ -44,25 +44,33 @@
 
         <div class="prices-grid">
           <div class="price-cell sell-cell">
-            <span class="type-label">Venta Mínima (Sell Min)</span>
+            <span class="type-label">{{ selectedPrice?.source === 'average' ? 'Precio promedio (24 h)' : 'Venta Mínima (Sell Min)' }}</span>
             <span class="price-value">{{ formatIsk(selectedPrice?.sellMin) }}</span>
-            <span class="volume-hint" *ngIf="selectedPrice && selectedPrice.sellVolume">Vol: {{ selectedPrice.sellVolume | number }} un.</span>
+            <span class="volume-hint" *ngIf="selectedPrice?.source !== 'average' && selectedPrice?.sellVolume">Vol: {{ selectedPrice.sellVolume | number }} un.</span>
           </div>
 
-          <div class="price-cell buy-cell">
+          <div class="price-cell buy-cell" *ngIf="selectedPrice?.source !== 'average'">
             <span class="type-label">Compra Máxima (Buy Max)</span>
             <span class="price-value">{{ formatIsk(selectedPrice?.buyMax) }}</span>
-            <span class="volume-hint" *ngIf="selectedPrice && selectedPrice.buyVolume">Vol: {{ selectedPrice.buyVolume | number }} un.</span>
+            <span class="volume-hint" *ngIf="selectedPrice?.buyVolume">Vol: {{ selectedPrice.buyVolume | number }} un.</span>
           </div>
+        </div>
+
+        <div class="price-age" *ngIf="selectedPrice">
+          <ion-icon name="time-outline"></ion-icon>
+          <span>{{ selectedPrice.stale ? 'Dato guardado' : 'Actualizado' }} {{ priceAge(selectedPrice.fetchedAt) }}</span>
         </div>
       </div>
 
-      <ng-template #loadingPriceTpl>
-        <div class="loading-price-box">
-          <ion-spinner name="crescent" color="primary"></ion-spinner>
-          <span>Consultando órdenes en The Forge (ESI)...</span>
-        </div>
-      </ng-template>
+      <div class="loading-price-box" *ngIf="loadingPrice">
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+        <span>Consultando órdenes en The Forge (ESI)…</span>
+      </div>
+
+      <div class="price-unavailable-box" *ngIf="!loadingPrice && priceUnavailable">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <span>Sin precio guardado para este ítem. Conectate a internet una vez para verlo offline.</span>
+      </div>
 
       <!-- Botones de Acción: Favorito y Analyzer -->
       <div class="action-buttons-grid">

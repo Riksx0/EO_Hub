@@ -14,7 +14,7 @@ favoritos, analyzer). Sin backend propio: PHP+MySQL ya se eliminó y todo persis
 | applicationId | `io.github.riksx.eomanager` |
 | Callback SSO | `eveauth-riksx-eohub://callback` |
 | Repo real | `D:\ProyectoFued` (master) |
-| Estado | Fase 2 verificada en device; Fase 3 en curso (catálogo SDE listo, falta mercado offline-first) |
+| Estado | Fase 3 verificada en device (catálogo SDE + mercado offline-first); falta hardening y Fase 4 |
 
 ## Fuente de verdad — leer por sección, nunca entero
 

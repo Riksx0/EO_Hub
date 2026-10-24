@@ -3,16 +3,18 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-24 (Fases 0–2 cerradas y verificadas; Fase 3 a mitad: catálogo SDE listo, falta mercado offline-first).
+Última actualización: 2026-10-24 (Fases 0–3 cerradas y verificadas en el celular; falta el hardening de la Fase 3 y la Fase 4).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Fase 3 — catálogo SDE: ✅ hecho y verificado en el celular** (19.720 tipos, buscador real, árbol
-   categoría → grupo → tipos, import de ~2 s en el primer arranque). Detalle en «Cambios ya aplicados».
-2. **Fase 3 — mercado offline-first (siguiente)**: cachear órdenes e historial en SQLite con TTL, eliminar
-   `getFallbackPrice()` / `generateSimulatedHistory()`, mostrar «actualizado hace X» y estado vacío sin red.
+1. **Fase 3 — catálogo SDE y mercado offline-first: ✅ hecho y verificado en el celular.** El catálogo son
+   19.720 tipos con buscador real; el mercado muestra el precio real de ESI (Jita 4-4 o promedio regional para PLEX),
+   cachea en SQLite y, sin red, reusa el último dato guardado con el aviso «Aplicación en modo Offline». Detalle en
+   «Cambios ya aplicados».
+2. **Hardening de la Fase 3 (siguiente)**: reintentos con backoff, respetar `Expires` / `X-ESI-Error-Limit-Remain`,
+   `User-Agent` propio vía `CapacitorHttp` y (opcional) caché de iconos/render en `filesystem`.
 3. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
    a nivel SQL y el catálogo resuelve los nombres; falta la pasada visual completa.
 
@@ -81,6 +83,20 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
 
 ### Cambios ya aplicados
 
+- **Fase 3 — mercado offline-first (2026-10-24, segunda mitad)**: `EveMarketService` ya no inventa precios. Pide las
+  órdenes de **The Forge** paginando por `X-Pages` y usa el **sell mínimo / buy máximo de Jita 4-4** (estación
+  `60003760`); si el ítem no tiene órdenes regionales (PLEX), usa el **promedio de 24 h** de `/markets/prices/`.
+  Todo se guarda en `market_cache` (TTL **5 min**) y `price_history` (TTL **24 h**, hasta 400 días por tipo); el
+  historial se cachea en SQLite y la gráfica se arma con esos puntos. Sin red, `getMarketPrice()` devuelve el último
+  dato real con `stale: true`; si nunca hubo red, **no muestra nada** (estado vacío explícito). Se eliminaron
+  `getFallbackPrice()` y `generateSimulatedHistory()`.
+  El estado de red se lee con **`@capacitor/network`** (`navigator.onLine` seguía diciendo `true` en modo avión) y
+  `tab1` muestra el banner «Aplicación en modo Offline — los precios son de la última vez que tuviste internet:
+  hace X». `tab2`/`tab3` muestran «Actualizado / Dato guardado hace X» y un estado vacío si no hay caché.
+  Esquema **v3**: `market_cache.source` (`orders` | `average`) para distinguir órdenes de promedio al leer offline.
+  **Verificado en el celular**: PLEX 4,71 M ISK (promedio ESI, antes mostraba 5,25 M inventados), Tritanium
+  3,91 / 3,86 ISK (órdenes reales), historial de 400 días cacheado; en modo avión la app arranca, muestra el banner,
+  reusa los precios guardados y la gráfica; al volver la red el banner desaparece y los precios se refrescan.
 - **Fase 3 — catálogo del SDE (2026-10-24, primera mitad)**: `scripts/extract-sde.ps1` descarga el SDE (build
   **3646012**, 2026-10-23) y `scripts/build-catalog.mjs` genera `src/assets/catalog/catalog.jsonl` (2,1 MB) +
   `manifest.json`: **19.720 tipos** publicados con market group, 815 grupos, 32 categorías y 2.055 market groups.
@@ -196,15 +212,24 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
   (`src/assets/catalog/`) pesa ~2 MB y sí se commitea; el APK lo comprime.
 - El primer arranque importa el catálogo **antes** de mostrar las pestañas (restoreSession → loadUserData → ensureReady):
   son ~2 s en el RMX5090. Si se agranda, mover la importación a un worker o diferirla.
+- **`navigator.onLine` miente en el WebView de Android**: con modo avión activo puede seguir diciendo `true`. El
+  estado real se lee con **`@capacitor/network`** (`Network.getStatus()` + `networkStatusChange`), con
+  `navigator.onLine` solo como fallback.
+- **Precio de ESI**: las órdenes regionales se piden con `order_type=all` y hay que recorrer todas las páginas de
+  `X-Pages` (la 1 sola no alcanza para ítems líquidos). **PLEX (44992) no tiene órdenes en The Forge**: su precio
+  sale de `/markets/prices/` (`average_price`, ~4,71 M); ese endpoint devuelve ~16k filas y se cachea en memoria 10 min.
+  No usar `/markets/prices/` como precio principal de ítems que sí tienen órdenes: no es el sell/buy de Jita.
+- La caché de mercado **no se purga por vencimiento**: `expires_at` solo decide si hay que revalidar; las filas viejas
+  son justamente las que se muestran sin red. No llamar `deleteExpired()` desde el arranque.
 
 ## 5. Deuda técnica conocida (a resolver en el plan)
 
-- `getFallbackPrice()` y `generateSimulatedHistory()` inventan precios con `Math.random()` cuando ESI tarda >1s.
-  Hay que reemplazarlos por caché real en SQLite (Fase 3).
+- **Hardening de mercado (Fase 3)**: faltan reintentos con backoff, respetar `Expires` /
+  `X-ESI-Error-Limit-Remain` y mandar un `User-Agent` propio con `CapacitorHttp` (ESI lo pide).
 - `PhotoService` (+ camera/filesystem/pwa-elements) es código muerto del template: se elimina en Fase 4.
 - Falta el `<queries>` / `network_security_config` de release y revisar `capacitor.config.ts` antes de publicar
   (Fase 4).
-- El login real con una cuenta de EVE todavía no se probó en el celular (ver §0).
+- La caché de iconos/render (opcional en la Fase 3) no está: sin red, los iconos no cargan (los precios sí).
 
 ## 6. Detalle de la Fase 0
 

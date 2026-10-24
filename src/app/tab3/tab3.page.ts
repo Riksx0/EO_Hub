@@ -37,7 +37,8 @@ import {
   statsChartOutline,
   shieldCheckmarkOutline,
   star,
-  starOutline
+  starOutline,
+  cloudOfflineOutline
 } from 'ionicons/icons';
 import { EveMarketService } from '../services/eve-market.service';
 import { AuthService } from '../services/auth.service';
@@ -76,6 +77,7 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
   historyData: PriceHistoryPoint[] = [];
   timeframeDays: number = 30;
   loadingChart: boolean = false;
+  historyUnavailable: boolean = false;
 
   // Métricas de análisis
   priceChangePercent: number = 0;
@@ -108,7 +110,8 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
       statsChartOutline,
       shieldCheckmarkOutline,
       star,
-      starOutline
+      starOutline,
+      cloudOfflineOutline
     });
   }
 
@@ -146,6 +149,9 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
 
   ionViewWillEnter() {
     this.ensureUserData();
+    if (this.selectedItem && this.historyUnavailable) {
+      void this.loadHistoryAndRenderChart();
+    }
   }
 
   private ensureUserData() {
@@ -181,30 +187,49 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
     this.loadHistoryAndRenderChart();
   }
 
-  loadHistoryAndRenderChart() {
+  async loadHistoryAndRenderChart() {
     if (!this.selectedItem) return;
 
+    const item = this.selectedItem;
     this.loadingChart = true;
+    this.historyUnavailable = false;
     this.cdr.detectChanges();
 
-    this.marketService.getPriceHistory(this.selectedItem.typeId, this.timeframeDays).subscribe({
-      next: (data) => {
-        this.historyData = data;
-        this.calculateMetrics(data);
-        this.loadingChart = false;
-        this.cdr.detectChanges();
-        setTimeout(() => this.renderChart(data), 50);
-      },
-      error: () => {
-        this.loadingChart = false;
-        this.cdr.detectChanges();
+    try {
+      const data = await this.marketService.getPriceHistory(item.typeId, this.timeframeDays);
+      if (this.selectedItem?.typeId !== item.typeId) {
+        return;
       }
-    });
+      this.historyData = data;
+      this.historyUnavailable = data.length === 0;
+      this.calculateMetrics(data);
+      this.loadingChart = false;
+      this.cdr.detectChanges();
+
+      if (data.length > 0) {
+        setTimeout(() => this.renderChart(data), 50);
+      } else {
+        this.destroyChart();
+      }
+    } catch {
+      if (this.selectedItem?.typeId !== item.typeId) {
+        return;
+      }
+      this.historyData = [];
+      this.historyUnavailable = true;
+      this.calculateMetrics([]);
+      this.loadingChart = false;
+      this.destroyChart();
+      this.cdr.detectChanges();
+    }
   }
 
   calculateMetrics(data: PriceHistoryPoint[]) {
     if (!data || data.length === 0) {
       this.priceChangePercent = 0;
+      this.currentAveragePrice = 0;
+      this.highestPeriodPrice = 0;
+      this.lowestPeriodPrice = 0;
       this.trendVerdict = 'neutral';
       this.trendMessage = 'Sin suficientes datos históricos.';
       return;
@@ -389,7 +414,7 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
   }
 
   formatIsk(amount?: number | null): string {
-    if (amount === undefined || amount === null) return '0.00 ISK';
+    if (amount === undefined || amount === null) return '—';
     if (amount >= 1000000000) {
       return (amount / 1000000000).toFixed(2) + ' B ISK';
     }

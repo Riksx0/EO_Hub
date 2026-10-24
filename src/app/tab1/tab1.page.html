@@ -8,6 +8,15 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="eve-content">
+  <!-- Aviso de modo offline: los precios son la última foto real guardada -->
+  <div class="offline-banner" *ngIf="offline">
+    <ion-icon name="cloud-offline-outline"></ion-icon>
+    <div class="offline-text">
+      <strong>Aplicación en modo Offline</strong>
+      <span>{{ offlineMessage }}</span>
+    </div>
+  </div>
+
   <ion-refresher slot="fixed" (ionRefresh)="refreshPrices($event)">
     <ion-refresher-content pullingText="Desliza para actualizar precios" refreshingSpinner="crescent"></ion-refresher-content>
   </ion-refresher>
@@ -88,23 +97,31 @@
         </button>
       </div>
 
-      <div class="card-pricing" *ngIf="!fav.loading; else priceLoading">
+      <div class="card-pricing" [class.single-price]="fav.price?.source === 'average'" *ngIf="!fav.loading && !fav.unavailable">
         <div class="price-box sell">
-          <span class="label">Venta Mín (Jita Sell)</span>
+          <span class="label">{{ fav.price?.source === 'average' ? 'Precio promedio 24 h' : 'Venta Mín (Jita Sell)' }}</span>
           <span class="value">{{ formatIsk(fav.price?.sellMin) }}</span>
         </div>
-        <div class="price-box buy">
+        <div class="price-box buy" *ngIf="fav.price?.source !== 'average'">
           <span class="label">Compra Máx (Jita Buy)</span>
           <span class="value">{{ formatIsk(fav.price?.buyMax) }}</span>
         </div>
       </div>
 
-      <ng-template #priceLoading>
-        <div class="price-loading-box">
-          <ion-spinner name="dots"></ion-spinner>
-          <span>Consultando Tranquility Feed...</span>
-        </div>
-      </ng-template>
+      <div class="price-age" *ngIf="!fav.loading && !fav.unavailable && fav.price">
+        <ion-icon name="time-outline"></ion-icon>
+        <span>{{ fav.price.stale ? 'Dato guardado' : 'Actualizado' }} {{ priceAge(fav.price.fetchedAt) }}</span>
+      </div>
+
+      <div class="price-loading-box" *ngIf="fav.loading">
+        <ion-spinner name="dots"></ion-spinner>
+        <span>Consultando ESI (Tranquility)…</span>
+      </div>
+
+      <div class="price-unavailable" *ngIf="!fav.loading && fav.unavailable">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <span>Sin precio guardado. Conectate a internet una vez para verlo offline.</span>
+      </div>
 
       <div class="card-actions">
         <ion-button fill="clear" size="small" color="secondary" (click)="analyzeItem(fav.item)">

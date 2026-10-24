@@ -326,9 +326,11 @@ Búsqueda:
 - [x] Buscador real: `GET /universe/ids` ya no se usa para el catálogo; query async con ranking + `recent_searches`.
 - [x] Migrar `getAllItems()` / `searchItems()` (hoy síncronos sobre `MARKET_CATALOG`) a consultas SQLite; adaptar
       `tab2` y `tab3`.
-- [ ] Cachear órdenes e historial en SQLite con TTL (3–15 min para precios, 24 h para historial).
-- [ ] **Eliminar los precios simulados** (`getFallbackPrice` + `generateSimulatedHistory`): mostrar el último dato
-      real con su antigüedad ("actualizado hace 2 h") y un estado vacío claro si nunca hubo red.
+- [x] Cachear órdenes e historial en SQLite con TTL (5 min para precios, 24 h para historial; hasta 400 días por tipo).
+      Implementado con `market_cache` / `price_history` y el esquema v3 (`source`).
+- [x] **Eliminar los precios simulados** (`getFallbackPrice` + `generateSimulatedHistory`): se muestra el último dato
+      real con su antigüedad («Dato guardado hace 2 h») y un estado vacío claro si nunca hubo red. El banner de
+      `tab1` avisa del modo offline con la fecha de la última descarga real.
 - [ ] Reintentos con backoff + respeto de `Expires`/`X-ESI-Error-Limit-Remain`.
 - [ ] `User-Agent` propio vía `CapacitorHttp` (ESI lo pide explícitamente).
 - [ ] (Opcional) caché de iconos/render en `filesystem` para que el catálogo se vea sin red.
