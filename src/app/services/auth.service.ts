@@ -237,16 +237,9 @@ export class AuthService {
 
   /** Cierra sesión: elimina la sesión y limpia datos del usuario */
   logout(): void {
-    // obtener nombre de usuario actual para limpiar datos locales
-    const username = this.getCurrentUsername();
     // eliminar sesión del storage
     sessionStorage.removeItem(this.SESSION_KEY);
-    // limpiar favoritos y analyzer del usuario actual en localStorage
-    if (username) {
-      localStorage.removeItem(`eve_favorites_${username}`);
-      localStorage.removeItem(`eve_analyzer_${username}`);
-    }
-    // resetear estado interno del market service
+    // resetear estado interno del market service (favoritos/analyzer viven en SQLite)
     this.marketService.clearUserData();
     // redirigir a login
     this.router.navigate(['/login']);

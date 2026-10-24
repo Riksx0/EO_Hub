@@ -8,6 +8,16 @@ import {
 import { DB_NAME, SCHEMA_VERSION, SCHEMA_V1 } from './schema';
 
 /**
+ * Conexión de trabajo dentro de una transacción. `run`/`query` van con
+ * `transaction = false`: el plugin, por defecto, abre una transacción por
+ * sentencia y eso falla con "Already in transaction".
+ */
+export interface SqliteTransaction {
+  run(statement: string, values?: unknown[]): Promise<capSQLiteChanges>;
+  query<T>(statement: string, values?: unknown[]): Promise<T[]>;
+}
+
+/**
  * Acceso a la base SQLite local del dispositivo.
  *
  * - `init()` es idempotente: abre la conexión y aplica el esquema solo si falta.
@@ -50,7 +60,9 @@ export class SqliteService {
   /** INSERT/UPDATE/DELETE; devuelve los cambios (incluye `lastId`). */
   async run(statement: string, values: unknown[] = []): Promise<capSQLiteChanges> {
     const db = await this.getDb();
-    return db.run(statement, values as any[]);
+    // `transaction = false`: el plugin, por defecto, abre una transacción por
+    // sentencia y eso rompe dentro de `transaction()` ("Already in transaction").
+    return db.run(statement, values as any[], false);
   }
 
   /** Varias sentencias DDL/DML en una sola transacción. */
@@ -60,11 +72,17 @@ export class SqliteService {
   }
 
   /** Agrupa trabajo en una transacción: si `work` falla, hace rollback. */
-  async transaction(work: (db: SQLiteDBConnection) => Promise<void>): Promise<void> {
+  async transaction(work: (tx: SqliteTransaction) => Promise<void>): Promise<void> {
     const db = await this.getDb();
+    const tx: SqliteTransaction = {
+      run: (statement, values = []) => db.run(statement, values as any[], false),
+      query: async <T>(statement: string, values: unknown[] = []) =>
+        ((await db.query(statement, values as any[])).values ?? []) as T[],
+    };
+
     await db.beginTransaction();
     try {
-      await work(db);
+      await work(tx);
       await db.commitTransaction();
     } catch (error) {
       await db.rollbackTransaction();

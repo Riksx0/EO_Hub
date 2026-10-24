@@ -3,6 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of, forkJoin } from 'rxjs';
 import { map, catchError, switchMap, timeout } from 'rxjs/operators';
 import { EveItem, EveCategory, MarketPrice, PriceHistoryPoint } from '../models/eve-market.model';
+import { UserRepository } from '../core/db/repositories/user.repository';
+import { FavoriteRepository } from '../core/db/repositories/favorite.repository';
+import { AnalyzerRepository } from '../core/db/repositories/analyzer.repository';
 
 @Injectable({
   providedIn: 'root'
@@ -170,8 +173,21 @@ export class EveMarketService {
 
   /** Usuario activo actualmente; se establece desde Tab1Page/AppComponent al hacer login */
   private currentUsername: string = '';
+  private currentUserId: number | null = null;
 
-  constructor(private http: HttpClient) {
+  /** Serializa las cargas y las escrituras para no pisarse entre sí. */
+  private loadChain: Promise<void> = Promise.resolve();
+  private favoriteWrites: Promise<void> = Promise.resolve();
+  private analyzerWrites: Promise<void> = Promise.resolve();
+
+  private readonly catalogById = new Map<number, EveItem>();
+
+  constructor(
+    private http: HttpClient,
+    private users: UserRepository,
+    private favorites: FavoriteRepository,
+    private analyzer: AnalyzerRepository,
+  ) {
     // No cargamos datos en el constructor — se cargan cuando el usuario hace login
     // mediante loadUserData(username)
   }
@@ -182,21 +198,36 @@ export class EveMarketService {
 
   /**
    * Carga los favoritos y el analyzer del usuario que acaba de iniciar sesión.
-   * Debe llamarse después de un login exitoso.
+   * Debe llamarse después de un login exitoso. Es idempotente: llamarla de nuevo
+   * con el mismo usuario no vuelve a consultar la DB.
    */
-  loadUserData(username: string): void {
-    this.currentUsername = username.toLowerCase();
+  loadUserData(username: string): Promise<void> {
+    const name = username.trim();
+    this.loadChain = this.loadChain.then(() => this.doLoadUserData(name));
+    return this.loadChain;
+  }
+
+  private async doLoadUserData(username: string): Promise<void> {
+    const normalized = username.toLowerCase();
+    if (this.currentUserId !== null && this.currentUsername === normalized) {
+      return;
+    }
+
+    this.currentUsername = normalized;
+    this.currentUserId = null;
+
     try {
-      const favKey = `eve_favorites_${this.currentUsername}`;
-      const anaKey = `eve_analyzer_${this.currentUsername}`;
+      const userId = await this.users.ensure(username);
+      const [favoriteIds, analyzerIds] = await Promise.all([
+        this.favorites.listTypeIds(userId),
+        this.analyzer.listTypeIds(userId),
+      ]);
 
-      const savedFavs = localStorage.getItem(favKey);
-      this.favoritesSubject.next(savedFavs ? JSON.parse(savedFavs) : []);
-
-      const savedAnalyzer = localStorage.getItem(anaKey);
-      this.analyzerSubject.next(savedAnalyzer ? JSON.parse(savedAnalyzer) : []);
-    } catch (e) {
-      console.error('Error loading user data', e);
+      this.currentUserId = userId;
+      this.favoritesSubject.next(this.toItems(favoriteIds));
+      this.analyzerSubject.next(this.toItems(analyzerIds));
+    } catch (error) {
+      console.error('Error loading user data', error);
       this.favoritesSubject.next([]);
       this.analyzerSubject.next([]);
     }
@@ -205,6 +236,7 @@ export class EveMarketService {
   /** Limpia el estado en memoria al cerrar sesión */
   clearUserData(): void {
     this.currentUsername = '';
+    this.currentUserId = null;
     this.favoritesSubject.next([]);
     this.analyzerSubject.next([]);
     this.priceCache.clear();
@@ -432,9 +464,17 @@ export class EveMarketService {
 
   private setFavorites(items: EveItem[]): void {
     this.favoritesSubject.next(items);
-    if (this.currentUsername) {
-      localStorage.setItem(`eve_favorites_${this.currentUsername}`, JSON.stringify(items));
-    }
+    this.queueFavoriteWrite(items.map((item) => item.typeId));
+  }
+
+  private queueFavoriteWrite(typeIds: number[]): void {
+    this.favoriteWrites = this.favoriteWrites
+      .then(() => this.loadChain)
+      .then(() => {
+        const userId = this.currentUserId;
+        return userId === null ? undefined : this.favorites.replaceAll(userId, typeIds);
+      })
+      .catch((error) => console.error('[db] no se pudieron guardar los favoritos', error));
   }
 
   // Métodos de Analyzer
@@ -456,9 +496,38 @@ export class EveMarketService {
 
   private setAnalyzer(items: EveItem[]): void {
     this.analyzerSubject.next(items);
-    if (this.currentUsername) {
-      localStorage.setItem(`eve_analyzer_${this.currentUsername}`, JSON.stringify(items));
+    this.queueAnalyzerWrite(items.map((item) => item.typeId));
+  }
+
+  private queueAnalyzerWrite(typeIds: number[]): void {
+    this.analyzerWrites = this.analyzerWrites
+      .then(() => this.loadChain)
+      .then(() => {
+        const userId = this.currentUserId;
+        return userId === null ? undefined : this.analyzer.replaceAll(userId, typeIds);
+      })
+      .catch((error) => console.error('[db] no se pudo guardar el analyzer', error));
+  }
+
+  /** Mapea type ids guardados en SQLite a ítems del catálogo. */
+  private toItems(typeIds: number[]): EveItem[] {
+    return typeIds.map((typeId) => this.getCatalogItem(typeId));
+  }
+
+  private getCatalogItem(typeId: number): EveItem {
+    if (this.catalogById.size === 0) {
+      for (const item of this.getAllItems()) {
+        this.catalogById.set(item.typeId, item);
+      }
     }
+
+    return this.catalogById.get(typeId) ?? {
+      typeId,
+      name: `Type ${typeId}`,
+      categoryName: 'Desconocido',
+      groupName: 'Desconocido',
+      iconUrl: this.getItemIconUrl(typeId),
+    };
   }
 }
 

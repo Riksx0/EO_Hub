@@ -3,17 +3,18 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-23 (Fase 0 completa y verificada en el celular).
+Última actualización: 2026-10-23 (Fase 0 y Fase 1 listas; la Fase 1 solo falta probarla por UI cuando exista login).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Guardar el `client_id` de EVE** (app ya registrada por el usuario) en `src/environments/environment.ts` y
-   `environment.prod.ts`, junto con el callback `eveauth-riksx-eohub://callback`. **El client secret no se usa ni se
-   guarda**: el flujo es PKCE.
-2. **Fase 1**: repositories por entidad sobre `SqliteService` (`User`, `Character`, `Favorite`, `Analyzer`).
-3. **Fase 2**: login PKCE (deep link + `@capacitor/browser` + SecureStorage) y quitar el login por usuario/contraseña.
+1. **Fase 2 — login PKCE**: `AuthService.loginWithEve()` con `@capacitor/browser` + deep link `appUrlOpen`
+   (`eveauth-riksx-eohub://callback`), refresh token en `TokenStoreService`, y borrar el login usuario/contraseña.
+   El `client_id` ya está en `src/environments/`.
+2. **Al terminar la Fase 2, probar favoritos/analyzer desde la UI**: agregar, matar la app, reabrir y ver que sigan.
+   (La capa de datos ya está verificada a nivel SQL en el celular, pero sin login no se puede llegar por pantalla.)
+3. **Fase 3**: SDE + mercado offline-first (ver plan §5.1 y §6).
 
 ### Protocolo de contexto (para no re-explicar nada)
 
@@ -81,6 +82,16 @@ nada hasta la Fase 4.
 
 ### Cambios ya aplicados
 
+- **Fase 1 — capa de datos (2026-10-23)**: `src/app/core/db/repositories/` con `UserRepository`,
+  `CharacterRepository`, `FavoriteRepository`, `AnalyzerRepository`, `MarketCacheRepository` (precios + historial) y
+  `SettingsRepository`; `src/app/core/auth/token-store.service.ts` envuelve SecureStorage
+  (`eve_refresh_<character_id>`). `EveMarketService` ya no usa `localStorage`: favoritos/analyzer se guardan como
+  `type_id` en SQLite (el nombre/ícono se resuelve contra el catálogo, hasta que el SDE esté en la DB en Fase 3) y las
+  escrituras se serializan para que dos toggles seguidos no se pisen. `environment.ts` y `environment.prod.ts` tienen
+  `eve.clientId` = `0732006…b675` y `eve.callbackUrl` = `eveauth-riksx-eohub://callback` (el secret no se usa: PKCE).
+  **Verificado en el celular** con el WebView en modo debug: `INSERT` de usuario, `replaceAll` de favoritos dentro de
+  una transacción y lectura en orden; tras `am force-stop` + reabrir, los favoritos seguían ahí. Datos de prueba
+  borrados al terminar. La prueba por pantalla queda para después del login (Fase 2).
 - **SQLite v1 + plugins (2026-10-23)**: instalados `@capacitor-community/sqlite@8.1.1`, `@capacitor/browser@8.0.5` y
   `@aparajita/capacitor-secure-storage@8.0.1` (todos v8, compatibles con Capacitor 8); `cap sync` + `assembleDebug`
   OK con los 11 plugins registrados. Creado `src/app/core/db/`:
@@ -129,6 +140,13 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
 
 ### Gotchas ya sufridos (no repetirlos)
 
+- **`@capacitor-community/sqlite`: `run()` y `execute()` abren una transacción por sentencia por defecto.**
+  Dentro de una transacción propia falla con `Already in transaction`. `SqliteService.run()` pasa `transaction=false` y
+  `SqliteService.transaction()` entrega un `SqliteTransaction` que ya lo hace; no usar la conexión cruda adentro.
+- **Depurar el WebView por CDP** (solo builds debug): `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`,
+  `http://127.0.0.1:9222/json/list` y evaluar JS con `ng.getComponent(document.querySelector('app-root'))`. El `ng`
+  global **no existe en build de producción**: para probar hay que compilar con
+  `npx ng build --configuration development` y después volver a la build normal.
 - `--allowed-hosts all` **no** funciona como flag suelto (Angular lo toma como nombre de proyecto). No hace falta:
   Vite permite IPs por defecto.
 - El firewall de Windows bloquea ICMP (ping desde el celular falla) pero **no** el TCP a 4200. Para probar conectividad

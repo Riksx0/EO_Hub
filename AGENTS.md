@@ -14,7 +14,7 @@ favoritos, analyzer). Sin backend propio: se está migrando de PHP+MySQL a **SQL
 | applicationId | `io.github.riksx.eomanager` |
 | Callback SSO | `eveauth-riksx-eohub://callback` |
 | Repo real | `D:\ProyectoFued` (master) |
-| Estado | Fase 0 completa; falta guardar el client_id y arrancar Fase 1 |
+| Estado | Fase 1 completa; siguiente: login PKCE (Fase 2) |
 
 ## Fuente de verdad — leer por sección, nunca entero
 

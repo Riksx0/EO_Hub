@@ -1,7 +1,10 @@
-// This file can be replaced during build by using the `fileReplacements` array.
-// `ng build` replaces `environment.ts` with `environment.prod.ts`.
-// The list of file replacements can be found in `angular.json`.
-
+// Entorno de desarrollo. `ng build` (producción) lo reemplaza por environment.prod.ts.
+// El client_id de EVE es público: el flujo PKCE no usa client secret.
 export const environment = {
-  production: false
+  production: false,
+  eve: {
+    clientId: '07320061045249509f7b4a681ab5b675',
+    callbackUrl: 'eveauth-riksx-eohub://callback',
+    scopes: [] as string[],
+  },
 };

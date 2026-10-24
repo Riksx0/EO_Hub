@@ -7,6 +7,17 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-23 — Fase 1
+
+- **Favoritos y analyzer guardan solo `type_id`** (como dice el esquema). El nombre/ícono se resuelve contra el
+  catálogo en memoria; los type ids que no estén en el catálogo se muestran como `Type <id>`. Motivo: no duplicar
+  metadatos que el SDE va a proveer en Fase 3.
+- **Escrituras de favoritos/analyzer serializadas** (`loadChain` + cadena de escrituras) y `replaceAll` por
+  transacción. Motivo: los toggles son síncronos para la UI pero la DB es async; sin cola, dos toggles seguidos podían
+  terminar en orden invertido o pisarse.
+- **`client_id` de EVE en `src/environments/` (público); el `client secret` se descarta.** Motivo: el flujo es PKCE y
+  el secret no debe existir en el repo ni en el APK.
+
 ## 2026-10-23 — Fase 0
 
 - **Fase 0 cerrada y verificada en el dispositivo.** La DB se llama `eohubSQLite.db` (el plugin le agrega el sufijo
