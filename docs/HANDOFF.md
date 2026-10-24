@@ -70,8 +70,7 @@ nada hasta la Fase 4.
 
 | Cosa | Valor |
 |---|---|
-| Proyecto principal (master) | `D:\ProyectoFued` |
-| Worktree donde se armó esto | `C:\Users\<user>\.local\share\opencode\worktree\ad18e6\happy-planet` (detached en `22b6930`) |
+| Proyecto principal (master) | `D:\ProyectoFued` — **acá se trabaja**, no hay worktrees en uso |
 | Android SDK | `C:\Users\<user>\AppData\Local\Android\Sdk` (platform 36 se descargó solo; platform-tools OK) |
 | JDK para Gradle | `C:\Users\<user>\AppData\Local\Programs\jdk-21.0.12.1+1` |
 | JBR de Android Studio | `D:\AndroidStudio\jbr` → **JDK 25, NO sirve** (Gradle 8.14.3 falla con `Unsupported class file major version 69`) |
@@ -81,6 +80,7 @@ nada hasta la Fase 4.
 
 ### Cambios ya aplicados
 
+- `AGENTS.md` + `docs/` commiteados en `master` (commit `b2dcf2b`). **Ya no hay copias duplicadas**: un solo lugar.
 - `android/app/src/debug/AndroidManifest.xml` → `usesCleartextTraffic="true"` **solo en debug**, para que la WebView
   pueda cargar el dev server por HTTP durante el live reload. Release no lo incluye.
 - `docs/plan-local-sqlite.md` → el plan.

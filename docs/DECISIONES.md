@@ -30,5 +30,8 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ## 2026-10-23 — proceso
 
+- **Un solo checkout: `D:\ProyectoFued`.** `AGENTS.md` y `docs/` están commiteados en `master` (commit `b2dcf2b`) y se
+  leen de ahí. Se abandonó el worktree de opencode y no se mantienen copias duplicadas. Motivo: sincronizar dos copias
+  era el mayor costo de contexto por sesión.
 - **Los docs son la memoria del proyecto.** Toda decisión o hallazgo importante se escribe acá o en `HANDOFF.md`
   en el momento, no al final de la sesión. Motivo: ahorrar contexto y poder arrancar en un chat nuevo sin re-explicar.
