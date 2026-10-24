@@ -1,0 +1,34 @@
+# Registro de decisiones — EO Hub
+
+Registro **append-only**: la entrada más nueva va **arriba**, justo debajo de esta línea.
+Formato: `AAAA-MM-DD — decisión — motivo` en 1–3 líneas.
+No se borran entradas: si algo se revierte, se agrega una entrada nueva que lo diga.
+Para una sesión nueva alcanza con leer las primeras 20 líneas.
+
+---
+
+## 2026-10-23
+
+- **Callback OAuth = `eveauth-riksx-eohub://callback`.** El portal de EVE rechaza schemes arbitrarios: solo acepta
+  `https`, `http://localhost` o schemes que empiecen con `eveauth`. Probado y rechazado con
+  `io.github.riksx.eomanager://eve-callback`. Consecuencia: **no hace falta** el redirector estático de GitHub Pages.
+- **Mercado = universo completo de EVE (SDE), no catálogo curado.** Se retira `MARKET_CATALOG` (~70 ítems) y se usa el
+  Static Data Export de CCP volcado a SQLite en build. Motivo: el usuario quiere buscador real. Detalle en plan §5.1.
+- **Auth = SSO-only.** Sin cuentas locales ni modo invitado. Motivo: el usuario quiere que todos entren con su cuenta
+  de EVE. Consecuencia: la sesión debe persistir (SQLite + SecureStorage) para que reabrir sin red funcione.
+- **Identidad: nombre `EO Hub`, applicationId `io.github.riksx.eomanager`,** keystore `eohub-upload.jks` (alias
+  `eohub`). Motivo: se fija antes de la primera subida a Play Store porque después no se puede cambiar.
+- **Secret de EVE revocado, no rotado.** El usuario eliminó la app del portal; el `client_id`/secret viejo
+  (`REDACTED...` / `REDACTED...`) quedó inservible. Motivo: estaba commiteado en `api-backend/`.
+- **`api-backend/` se borra** (por defecto, en Fase 4), salvo que el usuario pida archivarlo en `legacy/php-backend`.
+- **FTS5 descartado como dependencia.** La búsqueda va con `name_lower LIKE` + índice. Motivo: FTS5 no está
+  garantizado en el SQLite de todos los Android; solo puede usarse como acelerador opcional.
+- **Probar siempre en el celular, no en navegador.** `@capacitor-community/sqlite` es nativo: la app deja de correr en
+  `ng serve`. Motivo: evitar horas de depurar un entorno que no existe.
+- **Sin live reload por defecto.** El usuario lo ve por partes; los servidores de desarrollo quedan apagados hasta que
+  los pida explícitamente.
+
+## 2026-10-23 — proceso
+
+- **Los docs son la memoria del proyecto.** Toda decisión o hallazgo importante se escribe acá o en `HANDOFF.md`
+  en el momento, no al final de la sesión. Motivo: ahorrar contexto y poder arrancar en un chat nuevo sin re-explicar.
