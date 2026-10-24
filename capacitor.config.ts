@@ -1,7 +1,7 @@
 import { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
-  appId: "io.ionic.demo.pg.cap.ng",
-  appName: "Photo Gallery Cap Ng",
+  appId: "io.github.riksx.eomanager",
+  appName: "EO Hub",
   npmClient: "npm",
   webDir: "www",
 };

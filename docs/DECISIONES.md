@@ -7,6 +7,16 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-23 — Fase 0
+
+- **Renombre aplicado con cirugía fina, sin regenerar `android/`.** Se movió `MainActivity.java` a
+  `io/github/riksx/eomanager/` y se editaron `appId`/`appName`, `namespace`/`applicationId` y `strings.xml`. Motivo:
+  `npx cap add android` habría borrado el manifest de debug (cleartext para live reload) y `variables.gradle`.
+- **`custom_url_scheme` = `eveauth-riksx-eohub`** (antes era el package del template). El `intent-filter` de Android
+  que registra el deep link va en Fase 2, junto con el `appUrlOpen` de `@capacitor/app`.
+- **`ios/` y `package.json.name` no se tocan.** La app es solo Android y el nombre interno del paquete npm no afecta
+  el APK ni la ficha de Play Store.
+
 ## 2026-10-23
 
 - **Callback OAuth = `eveauth-riksx-eohub://callback`.** El portal de EVE rechaza schemes arbitrarios: solo acepta

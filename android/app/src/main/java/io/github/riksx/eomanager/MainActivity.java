@@ -1,4 +1,4 @@
-package io.ionic.demo.pg.cap.ng;
+package io.github.riksx.eomanager;
 
 import com.getcapacitor.BridgeActivity;
 

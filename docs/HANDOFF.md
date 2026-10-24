@@ -3,15 +3,17 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-23 (todavía no se implementó nada del plan).
+Última actualización: 2026-10-23 (renombre a EO Hub aplicado; falta el resto de Fase 0).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Fase 0**: renombrar a `EO Hub` / `io.github.riksx.eomanager` (4 puntos + mover carpeta Java, §6.3).
-2. Instalar `@capacitor-community/sqlite @capacitor/browser @aparajita/capacitor-secure-storage`, `npx cap sync android`,
-   crear `src/app/core/db/` con el esquema v1 y **verlo crearse en el celular**.
+1. **Fase 0 (resto)**: instalar `@capacitor-community/sqlite @capacitor/browser @aparajita/capacitor-secure-storage`,
+   `npx cap sync android`, crear `src/app/core/db/` con el esquema v1 y **verlo crearse en el celular**.
+2. **Verificar el renombre en el celular** (el APK ya compila con el package nuevo, pero no se pudo instalar porque el
+   teléfono no estaba conectado): desinstalar `io.ionic.demo.pg.cap.ng`, `installDebug` y
+   `adb shell pm list packages | findstr eomanager`.
 3. En paralelo, sin bloquear: crear la app de EVE con callback `eveauth-riksx-eohub://callback` (bloquea la Fase 2).
 
 ### Protocolo de contexto (para no re-explicar nada)
@@ -50,7 +52,7 @@ Decisión tomada: **eliminar el backend**, persistir en **SQLite** en el disposi
    | Scheme de deep link (callback EVE) | `eveauth-riksx-eohub://callback` |
    | Nombre de archivo de keystore | `eohub-upload.jks` (alias `eohub`) |
 
-   Todavía **no está aplicado en el código**: hay que cambiarlo en Fase 0 (ver §6.3).
+   **Ya aplicado en el código (2026-10-23)**: ver §6.3 y «Cambios ya aplicados».
 
 ## 3. Decisiones del usuario
 
@@ -80,6 +82,14 @@ nada hasta la Fase 4.
 
 ### Cambios ya aplicados
 
+- **Renombre a `EO Hub` / `io.github.riksx.eomanager` (2026-10-23)**: `capacitor.config.ts`, `namespace` +
+  `applicationId` de `android/app/build.gradle`, `strings.xml` (`app_name`, `title_activity_main`, `package_name`,
+  `custom_url_scheme` = `eveauth-riksx-eohub`) y `MainActivity.java` movido a `io/github/riksx/eomanager/` con su
+  `package` corregido. Se hizo cirugía fina (no se regeneró `android/`), así que se conservan el
+  `AndroidManifest` de debug con cleartext y `variables.gradle`.
+  Verificado: `ng build` + `cap sync` + `gradlew clean assembleDebug` OK; el APK declara el package nuevo
+  (`aapt2 dump badging`). **Falta instalarlo en el celular** (no estaba conectado).
+  No se tocaron `ios/` ni el `name` de `package.json`: el proyecto es solo Android.
 - `AGENTS.md` + `docs/` commiteados en `master` (commit `b2dcf2b`). **Ya no hay copias duplicadas**: un solo lugar.
 - `android/app/src/debug/AndroidManifest.xml` → `usesCleartextTraffic="true"` **solo en debug**, para que la WebView
   pueda cargar el dev server por HTTP durante el live reload. Release no lo incluye.
@@ -133,16 +143,16 @@ La secuencia está resumida en §0. Acá va solo el detalle que no cabe arriba.
 
 ### 6.3 Checklist del renombre a `EO Hub` / `io.github.riksx.eomanager`
 
-- [ ] `capacitor.config.ts`: `appId` y `appName`.
-- [ ] `android/app/build.gradle`: `namespace` **y** `applicationId` (son dos líneas distintas).
-- [ ] `android/app/src/main/res/values/strings.xml`: `app_name`, `title_activity_main`, `package_name`.
-- [ ] Mover `android/app/src/main/java/io/ionic/demo/pg/cap/ng/` → `android/app/src/main/java/io/github/riksx/eomanager/`
+- [x] `capacitor.config.ts`: `appId` y `appName`.
+- [x] `android/app/build.gradle`: `namespace` **y** `applicationId` (son dos líneas distintas).
+- [x] `android/app/src/main/res/values/strings.xml`: `app_name`, `title_activity_main`, `package_name`
+      (+ `custom_url_scheme` = `eveauth-riksx-eohub`).
+- [x] Mover `android/app/src/main/java/io/ionic/demo/pg/cap/ng/` → `android/app/src/main/java/io/github/riksx/eomanager/`
       y corregir la línea `package ...` de `MainActivity.java`.
-      El camino más limpio: `npx cap sync android` no lo mueve; conviene borrar `android/` y regenerarlo con
-      `npx cap add android` **después** de fijar el `appId` (pero eso pierde el `AndroidManifest` custom y el
-      `variables.gradle`; si preferís cirugía fina, mover la carpeta a mano).
+      Se hizo a mano (cirugía fina), sin borrar `android/`: se conservan el manifest de debug y `variables.gradle`.
 - [ ] `npx cap sync android` + `./gradlew clean` + reinstalar. **El package nuevo instala una app aparte**: desinstalar
       la vieja (`io.ionic.demo.pg.cap.ng`) del celular para no tener dos.
+      Hecho `sync` + `clean assembleDebug` ✅; **falta instalar**: el celular no estaba conectado (2026-10-23).
 - [ ] `adb shell pm list packages | findstr eomanager` para confirmar.
 
 > Nota: con `@capacitor-community/sqlite` la app **deja de funcionar en el navegador**. Todo se prueba en el celular.
