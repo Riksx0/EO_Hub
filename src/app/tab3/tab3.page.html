@@ -1,114 +1,104 @@
-<ion-header [translucent]="true">
+<ion-header>
   <ion-toolbar class="eve-toolbar">
-    <ion-title>Market Analyzer & Tendencias</ion-title>
+    <ion-title>Analyzer</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true" class="eve-content">
-  <!-- Estado vacío si no hay ítems en analyzer -->
-  <div class="empty-state" *ngIf="analyzerItems.length === 0">
-    <ion-icon name="analytics-outline"></ion-icon>
-    <h4>Tu Analyzer está vacío</h4>
-    <p>Agrega naves, PLEX o minerales desde la pestaña de Mercado (Tab 2) para analizar si su precio caerá o subirá.</p>
-    <ion-button fill="outline" color="primary" (click)="goToMarket()">
-      Ir al Mercado
-    </ion-button>
-  </div>
+  @if (analyzerItems.length === 0) {
+    <div class="empty-state">
+      <ion-icon name="analytics-outline"></ion-icon>
+      <h4>Analyzer vacío</h4>
+      <p>Agregá naves, PLEX o minerales desde el Mercado para ver su serie histórica y el diagnóstico de tendencia.</p>
+      <ion-button fill="outline" (click)="goToMarket()">
+        <ion-icon slot="start" name="storefront-outline"></ion-icon>
+        Ir al mercado
+      </ion-button>
+    </div>
+  }
 
-  <div class="analyzer-container" *ngIf="analyzerItems.length > 0">
-    <!-- Selector Horizontal de Ítems en Seguimiento -->
-    <div class="chips-slider-section">
-      <span class="slider-title">ÍTEMS EN ANALYZER ({{ analyzerItems.length }}):</span>
-      <div class="chips-scroll">
-        <div
-          *ngFor="let item of analyzerItems"
-          class="analyzer-chip"
-          [class.active]="selectedItem?.typeId === item.typeId"
-          (click)="selectItem(item)"
-        >
-          <img [src]="item.iconUrl || 'https://wsrv.nl/?url=https://images.evetech.net/types/' + item.typeId + '/icon?size=64&w=64'" [alt]="item.name" />
-          <span class="chip-name">{{ item.name }}</span>
-          <button class="chip-del" (click)="removeFromAnalyzer(item, $event)" title="Quitar de analyzer">
-            <ion-icon name="trash-outline"></ion-icon>
-          </button>
+  @if (analyzerItems.length > 0) {
+    <div class="analyzer">
+      <!-- Selector de ítems en seguimiento -->
+      <div class="chips-section">
+        <span class="eo-eyebrow">En seguimiento · {{ analyzerItems.length }}</span>
+        <div class="chips-scroll">
+          @for (item of analyzerItems; track item.typeId) {
+            <div class="analyzer-chip eo-tappable" [class.active]="selectedItem?.typeId === item.typeId" (click)="selectItem(item)">
+              <img [src]="item.iconUrl || 'https://wsrv.nl/?url=https://images.evetech.net/types/' + item.typeId + '/icon?size=64&w=64'" [alt]="item.name" />
+              <span class="chip-name">{{ item.name }}</span>
+              <button type="button" class="chip-del" (click)="removeFromAnalyzer(item, $event)" [attr.aria-label]="'Quitar ' + item.name + ' del analyzer'">
+                <ion-icon name="close-outline"></ion-icon>
+              </button>
+            </div>
+          }
         </div>
       </div>
-    </div>
 
-    <!-- Panel del Ítem Seleccionado y Gráfica -->
-    <div class="chart-card-wrapper" *ngIf="selectedItem">
-      <ion-card class="chart-card">
-        <div class="chart-header">
-          <div class="item-header-info">
-            <img [src]="selectedItem.iconUrl || 'https://wsrv.nl/?url=https://images.evetech.net/types/' + selectedItem.typeId + '/icon?size=64&w=64'" [alt]="selectedItem.name" class="header-icon" />
-            <div>
-              <span class="category-sub">{{ selectedItem.groupName }}</span>
-              <h2>{{ selectedItem.name }}</h2>
+      @if (selectedItem) {
+        <section class="chart-card">
+          <header class="chart-head">
+            <div class="item-id">
+              <img class="header-icon" [src]="selectedItem.iconUrl || 'https://wsrv.nl/?url=https://images.evetech.net/types/' + selectedItem.typeId + '/icon?size=64&w=64'" [alt]="selectedItem.name" />
+              <div>
+                <span class="eo-eyebrow">{{ selectedItem.groupName }}</span>
+                <h2>{{ selectedItem.name }}</h2>
+              </div>
+            </div>
+
+            <div class="trend-badge" [class.bullish]="trendVerdict === 'bullish'" [class.bearish]="trendVerdict === 'bearish'" [class.neutral]="trendVerdict === 'neutral'">
+              <ion-icon [name]="trendVerdict === 'bullish' ? 'trending-up-outline' : (trendVerdict === 'bearish' ? 'trending-down-outline' : 'remove-outline')"></ion-icon>
+              <span class="eo-num">{{ priceChangePercent >= 0 ? '+' : '' }}{{ priceChangePercent | number:'1.1-2' }}%</span>
+            </div>
+          </header>
+
+          <ion-segment class="timeframe" [value]="timeframeDays.toString()" (ionChange)="onTimeframeChange($event)">
+            <ion-segment-button value="7"><ion-label>7 d</ion-label></ion-segment-button>
+            <ion-segment-button value="14"><ion-label>14 d</ion-label></ion-segment-button>
+            <ion-segment-button value="30"><ion-label>30 d</ion-label></ion-segment-button>
+            <ion-segment-button value="90"><ion-label>90 d</ion-label></ion-segment-button>
+          </ion-segment>
+
+          <div class="canvas-container">
+            @if (loadingChart) {
+              <div class="chart-overlay">
+                <ion-spinner name="crescent"></ion-spinner>
+                <span>Calculando serie histórica…</span>
+              </div>
+            }
+            @if (!loadingChart && historyUnavailable) {
+              <div class="chart-overlay warn">
+                <ion-icon name="cloud-offline-outline"></ion-icon>
+                <span>Sin historial guardado. Conectate a internet una vez para descargarlo.</span>
+              </div>
+            }
+            <canvas #trendCanvas></canvas>
+          </div>
+
+          <div class="metrics-row">
+            <div class="metric">
+              <span class="eo-eyebrow">Promedio</span>
+              <span class="metric-value current eo-num">{{ historyUnavailable ? '—' : formatIsk(currentAveragePrice) }}</span>
+            </div>
+            <div class="metric">
+              <span class="eo-eyebrow">Máximo</span>
+              <span class="metric-value high eo-num">{{ historyUnavailable ? '—' : formatIsk(highestPeriodPrice) }}</span>
+            </div>
+            <div class="metric">
+              <span class="eo-eyebrow">Mínimo</span>
+              <span class="metric-value low eo-num">{{ historyUnavailable ? '—' : formatIsk(lowestPeriodPrice) }}</span>
             </div>
           </div>
 
-          <div class="trend-badge" [class.bullish]="trendVerdict === 'bullish'" [class.bearish]="trendVerdict === 'bearish'" [class.neutral]="trendVerdict === 'neutral'">
-            <ion-icon [name]="trendVerdict === 'bullish' ? 'trending-up-outline' : (trendVerdict === 'bearish' ? 'trending-down-outline' : 'remove-outline')"></ion-icon>
-            <span>{{ priceChangePercent >= 0 ? '+' : '' }}{{ priceChangePercent | number:'1.1-2' }}%</span>
+          <div class="verdict" [class.bullish]="trendVerdict === 'bullish'" [class.bearish]="trendVerdict === 'bearish'" [class.neutral]="trendVerdict === 'neutral'">
+            <div class="verdict-head">
+              <ion-icon name="analytics-outline"></ion-icon>
+              <span class="eo-eyebrow">Diagnóstico · Tranquility</span>
+            </div>
+            <p>{{ trendMessage }}</p>
           </div>
-        </div>
-
-        <!-- Selector de Período de Tiempo -->
-        <div class="timeframe-selector">
-          <ion-segment [value]="timeframeDays.toString()" (ionChange)="onTimeframeChange($event)">
-            <ion-segment-button value="7">
-              <ion-label>7 Días</ion-label>
-            </ion-segment-button>
-            <ion-segment-button value="14">
-              <ion-label>14 Días</ion-label>
-            </ion-segment-button>
-            <ion-segment-button value="30">
-              <ion-label>30 Días</ion-label>
-            </ion-segment-button>
-            <ion-segment-button value="90">
-              <ion-label>90 Días</ion-label>
-            </ion-segment-button>
-          </ion-segment>
-        </div>
-
-        <!-- Contenedor del Canvas de la Gráfica -->
-        <div class="canvas-container">
-          <div class="loading-overlay" *ngIf="loadingChart">
-            <ion-spinner name="crescent" color="primary"></ion-spinner>
-            <span>Calculando serie histórica en Jita...</span>
-          </div>
-          <div class="history-empty" *ngIf="!loadingChart && historyUnavailable">
-            <ion-icon name="cloud-offline-outline"></ion-icon>
-            <span>Sin historial guardado para este ítem. Conectate a internet una vez para descargarlo.</span>
-          </div>
-          <canvas #trendCanvas></canvas>
-        </div>
-
-        <!-- Tarjetas de Resumen Estadístico -->
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <span class="m-label">Precio Actual Prom.</span>
-            <span class="m-value current">{{ historyUnavailable ? '—' : formatIsk(currentAveragePrice) }}</span>
-          </div>
-          <div class="metric-card">
-            <span class="m-label">Máximo del Período</span>
-            <span class="m-value high">{{ historyUnavailable ? '—' : formatIsk(highestPeriodPrice) }}</span>
-          </div>
-          <div class="metric-card">
-            <span class="m-label">Mínimo del Período</span>
-            <span class="m-value low">{{ historyUnavailable ? '—' : formatIsk(lowestPeriodPrice) }}</span>
-          </div>
-        </div>
-
-        <!-- Diagnóstico y Análisis de Tendencia -->
-        <div class="trend-analysis-box" [class.bullish-box]="trendVerdict === 'bullish'" [class.bearish-box]="trendVerdict === 'bearish'" [class.neutral-box]="trendVerdict === 'neutral'">
-          <div class="analysis-header">
-            <ion-icon name="analytics-outline"></ion-icon>
-            <strong>Diagnóstico del Mercado Tranquility</strong>
-          </div>
-          <p>{{ trendMessage }}</p>
-        </div>
-      </ion-card>
+        </section>
+      }
     </div>
-  </div>
+  }
 </ion-content>

@@ -1,8 +1,7 @@
 import { Component } from '@angular/core';
 import { IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline, peopleOutline } from 'ionicons/icons';
-import { AuthService } from '../services/auth.service';
+import { personOutline, storefrontOutline, trendingUpOutline, peopleOutline } from 'ionicons/icons';
 
 @Component({
   selector: 'app-tabs',
@@ -12,11 +11,7 @@ import { AuthService } from '../services/auth.service';
   imports: [IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel],
 })
 export class TabsPage {
-  constructor(private authService: AuthService) {
-    addIcons({ personOutline, storefrontOutline, trendingUpOutline, logOutOutline, starOutline, analyticsOutline, peopleOutline });
-  }
-
-  logout() {
-    void this.authService.logout();
+  constructor() {
+    addIcons({ personOutline, storefrontOutline, trendingUpOutline, peopleOutline });
   }
 }

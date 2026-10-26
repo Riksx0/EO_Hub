@@ -3,15 +3,15 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-24 (Fases 0–4 cerradas; falta el hardening de mercado de la Fase 3 y la Fase 5).
+Última actualización: 2026-10-25 (rediseño visual «Neon Console» verificado en device; falta el hardening de mercado de la Fase 3 y la Fase 5).
 
 ---
 
 ## 0. Próximo paso (leer solo esto si tenés prisa)
 
-1. **Fase 4 — limpieza y hardening: ✅ hecha y verificada en el celular (2026-10-24).** Se borraron los plugins
-   muertos y el código del template, `network_security_config` quedó solo-dev, la versión sale de `package.json` y
-   hay 55 tests. Detalle en «Cambios ya aplicados».
+1. **Rediseño visual «Neon Console»: ✅ hecho y verificado en el RMX5090 (2026-10-25).** Tokens, tipografía bundleada,
+   dark-only, 4 tabs, Piloto/Mercado/Analyzer/Cuentas rediseñados, bottom sheet en Mercado, menú de cuenta en el header,
+   icono y splash propios. Detalle en «Cambios ya aplicados» y en `DECISIONES.md`.
 2. **Hardening de mercado (Fase 3), lo que sigue**: reintentos con backoff, respetar `Expires` /
    `X-ESI-Error-Limit-Remain`, `User-Agent` propio vía `CapacitorHttp` y (opcional) caché de iconos/render en
    `filesystem` (hoy no está: sin red los íconos no cargan, los precios sí).
@@ -19,6 +19,8 @@ Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
    `prefer-inject`, `prefer-control-flow`, `no-explicit-any` y a11y en templates). No bloquea build ni tests.
 4. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
    a nivel SQL y el catálogo resuelve los nombres; falta la pasada visual completa.
+5. **Idea futura, no implementada**: reemplazar las 4 tabs por un menú desplegable «hamburguesa». Se dejó anotada en
+   deuda técnica; no se tocó en esta tanda.
 
 ### Protocolo de contexto (para no re-explicar nada)
 
@@ -84,6 +86,23 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
 | XAMPP | `D:\xampp` (Apache **no** corre por defecto; `/api` está en `D:\xampp\htdocs\api`) |
 
 ### Cambios ya aplicados
+
+- **Rediseño visual «Neon Console» (2026-10-25)**: `src/theme/tokens.scss` + `mixins.scss` son la fuente única de
+  color/tipografía/radios; `variables.scss` mapea todos los `--ion-color-*`. Dark-only (se eliminó `initDarkMode()`),
+  fondo `#05070c`, superficie `#0a0f16`, acento cian `#33d6e8`; Chakra Petch + JetBrains Mono bundleadas con
+  `@fontsource` (la app no pide fuentes por red). `.eve-toolbar`/`.eve-content` viven en `global.scss` y los headers
+  ya no usan `[translucent]`. Las 4 tabs (Piloto, Mercado, Analyzer, Cuentas), login y personajes se reescribieron
+  con control flow nuevo (`@if`/`@for`), skeletons y estados vacíos. **Mercado**: el detalle pasó de card a
+  **bottom sheet** (`ion-modal`, breakpoints 0.7/0.95, no abre en la preselección de PLEX). **Piloto**: logout y
+  «Borrar todos mis datos» se movieron a un `ion-popover` del header; se eliminó la tab «Salir» (quedan 4). El
+  Analyzer toma los colores de la gráfica de los tokens CSS. **Android**: icono adaptativo/legacy/round y splash
+  propios con monograma «EO» (sin arte de EVE), `splash_background` oscuro, splash PNG viejos borrados y system bars
+  en modo oscuro. El splash nativo muestra el monograma «EO» centrado (631,1390 vs 632,1390) en `#33d6e8` pleno a
+  los ~200 ms de arranque; los frames de 350/600 ms ya son el fade de salida, no un problema de estilo.
+  Verificado en el RMX5090 por CDP: toolbar `rgb(10,15,22)`, safe areas 40/16 px, tab bar 76.9 px,
+  popover 230×104 con radio 12, sheet con precios reales (Tritanium 3.92/3.76 ISK), gráfica del Analyzer con 400 días
+  de historial (+3.43 %, canvas 972×708) y sin overflow horizontal.
+  `ng build` limpio y **55 tests** en verde.
 
 - **Fase 4 — limpieza y hardening (2026-10-24)**: se borraron `PhotoService` (+ spec), `explore-container`,
   `src/app/app.zip` y los plugins que solo existían por el template: `@capacitor/camera`, `filesystem`,
@@ -256,6 +275,17 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
   `src/app/core/db/repositories/testing/sqlite-service.stub.ts`.
 - **`npm version patch|minor|major`** actualiza `package.json` + lock; Gradle lee ese archivo en cada build. No
   editar `versionCode`/`versionName` a mano en `android/app/build.gradle`.
+- **Overlays de Ionic Angular (`ion-popover`, `ion-modal`) van con `<ng-template>`**: sin eso el wrapper no encuentra
+  el `TemplateRef` y monta el overlay vacío; en el popover además queda un backdrop de pantalla completa que se come
+  todos los taps de la página. Si un popover «no abre» o abre en blanco, revisar primero esto.
+- **No reescribir archivos con acentos con `Get-Content`/`Set-Content`**: en PowerShell 5.1 `Get-Content` los lee como
+  CP1252 y duplica la codificación (aparece `sesiÃ³n`). Usar la herramienta de edición o
+  `[System.IO.File]::WriteAllText($p, $t, (New-Object System.Text.UTF8Encoding($false)))`; si ya se rompió, se
+  recupera leyendo UTF-8 → reencodeando CP1252 → UTF-8.
+- **Tampoco usar `>` para capturar binarios**: `adb exec-out screencap -p > shot.png` en PowerShell 5.1 escribe UTF‑16
+  y el PNG queda corrupto (firma `255,254,235,0`). Usar
+  `Start-Process $adb -ArgumentList 'exec-out','screencap','-p' -RedirectStandardOutput $out -Wait`, o
+  `[System.IO.File]::WriteAllBytes`.
 
 ## 5. Deuda técnica conocida (a resolver en el plan)
 
@@ -263,6 +293,10 @@ Get-NetTCPConnection -LocalPort 4200 -State Listen | ForEach-Object { Stop-Proce
   `X-ESI-Error-Limit-Remain` y mandar un `User-Agent` propio con `CapacitorHttp` (ESI lo pide).
 - **Lint**: 119 errores preexistentes de angular-eslint 22 (`prefer-inject`, `prefer-control-flow`,
   `no-explicit-any`, a11y en templates). `npm run build` y `npm run test:ci` pasan igual.
+- **Idea futura (no implementada)**: reemplazar las 4 tabs por un menú desplegable tipo «hamburguesa». El usuario la
+  dejó planteada el 2026-10-25; no se tocó en el rediseño.
+- **Play Store**: falta el icono de 512×512 para la ficha y revisar el contraste real del toolbar/tab bar en pantalla
+  (por CDP los colores son los esperados, pero falta la pasada visual final).
 - **`ios/` es el template viejo** (`io.ionic.demo.pg.cap.ng`) y `@capacitor/ios` sigue instalado. El proyecto es
   Android-only: se puede borrar en una limpieza futura (no se tocó en Fase 4).
 - La caché de iconos/render (opcional en la Fase 3) no está: sin red, los iconos no cargan (los precios sí).

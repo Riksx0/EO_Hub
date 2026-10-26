@@ -12,11 +12,12 @@ import {
   IonItem,
   IonLabel,
   IonIcon,
-  IonCard,
   IonSpinner,
   IonToast,
-  IonChip,
-  IonBadge
+  IonBadge,
+  IonModal,
+  IonButton,
+  IonSkeletonText
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -27,17 +28,11 @@ import {
   trendingUpOutline,
   chevronForwardOutline,
   chevronDownOutline,
-  rocketOutline,
-  diamondOutline,
-  discOutline,
   cubeOutline,
-  shieldOutline,
   storefrontOutline,
-  sparklesOutline,
-  informationCircleOutline,
-  checkmarkCircleOutline,
   cloudOfflineOutline,
-  timeOutline
+  timeOutline,
+  closeOutline
 } from 'ionicons/icons';
 import { EveMarketService } from '../services/eve-market.service';
 import { AuthService } from '../services/auth.service';
@@ -78,11 +73,12 @@ interface CategoryNode {
     IonItem,
     IonLabel,
     IonIcon,
-    IonCard,
     IonSpinner,
     IonToast,
-    IonChip,
-    IonBadge
+    IonBadge,
+    IonModal,
+    IonButton,
+    IonSkeletonText
   ]
 })
 export class Tab2Page implements OnInit {
@@ -94,6 +90,8 @@ export class Tab2Page implements OnInit {
   selectedPrice: MarketPrice | null = null;
   loadingPrice: boolean = false;
   priceUnavailable: boolean = false;
+  /** Bottom sheet con el detalle del ítem seleccionado. */
+  detailOpen: boolean = false;
 
   loadingCatalog: boolean = false;
   catalogProgress: number = 0;
@@ -121,17 +119,11 @@ export class Tab2Page implements OnInit {
       trendingUpOutline,
       chevronForwardOutline,
       chevronDownOutline,
-      rocketOutline,
-      diamondOutline,
-      discOutline,
       cubeOutline,
-      shieldOutline,
       storefrontOutline,
-      sparklesOutline,
-      informationCircleOutline,
-      checkmarkCircleOutline,
       cloudOfflineOutline,
-      timeOutline
+      timeOutline,
+      closeOutline
     });
   }
 
@@ -182,7 +174,8 @@ export class Tab2Page implements OnInit {
       if (!this.selectedItem) {
         const plex = await this.catalog.getItem(44992);
         if (plex) {
-          this.selectItem(plex);
+          // Preselección silenciosa: no abrimos el sheet al entrar.
+          this.selectItem(plex, false);
         }
       }
     } catch (error) {
@@ -254,14 +247,19 @@ export class Tab2Page implements OnInit {
     }
   }
 
-  selectItem(item: EveItem) {
+  selectItem(item: EveItem, openSheet = true) {
     this.selectedItem = item;
     this.selectedPrice = null;
     this.priceUnavailable = false;
     this.loadingPrice = true;
+    this.detailOpen = openSheet;
     this.cdr.detectChanges();
 
     void this.loadSelectedPrice(item, false);
+  }
+
+  closeDetail() {
+    this.detailOpen = false;
   }
 
   private async loadSelectedPrice(item: EveItem, force: boolean) {
@@ -302,7 +300,7 @@ export class Tab2Page implements OnInit {
     this.marketService.toggleFavorite(item);
     const added = this.marketService.isFavorite(item.typeId);
     this.displayToast(
-      added ? `⭐ "${item.name}" agregado a favoritos` : `"${item.name}" removido de favoritos`
+      added ? `«${item.name}» agregado a favoritos` : `«${item.name}» removido de favoritos`
     );
     this.cdr.detectChanges();
   }
@@ -316,7 +314,7 @@ export class Tab2Page implements OnInit {
     this.marketService.toggleAnalyzer(item);
     const added = this.marketService.isInAnalyzer(item.typeId);
     this.displayToast(
-      added ? `📈 "${item.name}" agregado al Analyzer` : `"${item.name}" removido del Analyzer`
+      added ? `«${item.name}» agregado al Analyzer` : `«${item.name}» removido del Analyzer`
     );
     this.cdr.detectChanges();
   }

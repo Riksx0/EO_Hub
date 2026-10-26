@@ -1,0 +1,39 @@
+/**
+ * Mixins compartidos. Se importan por componente con:
+ *   @use '../../theme/mixins' as *;
+ */
+
+/// Etiqueta chica en mayúscula (categorías, "SELL MIN", estado, etc.).
+@mixin eyebrow {
+  font-family: var(--eo-font-display);
+  font-size: var(--eo-fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+/// Números: ancho fijo por dígito para que los precios no bailen al refrescar.
+@mixin numeric {
+  font-family: var(--eo-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.01em;
+}
+
+/// Título de pantalla/sección.
+@mixin heading($size: var(--eo-fs-lg)) {
+  font-family: var(--eo-font-display);
+  font-size: $size;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--eo-text);
+}
+
+/// Superficie base de tarjeta.
+@mixin card {
+  background: var(--eo-surface);
+  border: 1px solid var(--eo-border);
+  border-radius: var(--eo-radius);
+  box-shadow: var(--eo-shadow-card);
+}

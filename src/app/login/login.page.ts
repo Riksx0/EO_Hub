@@ -1,15 +1,13 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonContent, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonIcon, IonSpinner } from '@ionic/angular';
+import { IonContent, IonIcon, IonSpinner } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { addIcons } from 'ionicons';
 import {
-  rocketOutline,
   checkmarkCircleOutline,
   alertCircleOutline,
   shieldCheckmarkOutline,
-  personOutline,
 } from 'ionicons/icons';
 
 @Component({
@@ -17,7 +15,7 @@ import {
   templateUrl: './login.page.html',
   styleUrls: ['./login.page.scss'],
   standalone: true,
-  imports: [CommonModule, IonContent, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonIcon, IonSpinner],
+  imports: [CommonModule, IonContent, IonIcon, IonSpinner],
 })
 export class LoginPage {
   loading = false;
@@ -28,7 +26,7 @@ export class LoginPage {
     private authService: AuthService,
     private router: Router,
   ) {
-    addIcons({ rocketOutline, checkmarkCircleOutline, alertCircleOutline, shieldCheckmarkOutline, personOutline });
+    addIcons({ checkmarkCircleOutline, alertCircleOutline, shieldCheckmarkOutline });
   }
 
   async login() {

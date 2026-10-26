@@ -1,24 +1,34 @@
+:host {
+  --tab-height: 60px;
+}
+
 .eve-tab-bar {
-  --background: #0b0f19;
-  --border: 1px solid rgba(56, 189, 248, 0.15);
-  --color: #64748b;
-  --color-selected: #38bdf8;
-  height: 56px;
+  --background: var(--eo-surface);
+  --border: 1px solid var(--eo-border);
+  --color: var(--eo-text-muted);
+  --color-selected: var(--eo-accent);
+  height: var(--tab-height);
 
   ion-tab-button {
-    font-size: 11px;
+    --padding-top: 6px;
+    --padding-bottom: 6px;
+    font-family: var(--eo-font-display);
+    font-size: var(--eo-fs-micro);
     font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: color 0.15s ease;
 
-    &.tab-selected {
-      ion-icon {
-        filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.6));
-      }
+    ion-icon {
+      font-size: 22px;
+      margin-bottom: 2px;
     }
 
-    &.tab-logout {
-      --color: #64748b;
-      &:hover {
-        --color: #f87171;
+    &.tab-selected {
+      background: linear-gradient(180deg, transparent 55%, var(--eo-accent-bg));
+
+      ion-icon {
+        filter: drop-shadow(0 0 6px rgba(51, 214, 232, 0.55));
       }
     }
   }

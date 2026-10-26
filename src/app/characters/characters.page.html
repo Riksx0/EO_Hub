@@ -1,94 +1,90 @@
 <ion-header>
-  <ion-toolbar color="dark">
-    <ion-title>
-      <ion-icon name="person-outline"></ion-icon>
-      Mis Personajes EVE
-    </ion-title>
+  <ion-toolbar class="eve-toolbar">
+    <ion-title>Cuentas</ion-title>
     <ion-buttons slot="end">
-      <ion-button (click)="loadCharacters()" fill="clear" color="light" title="Recargar">
-        <ion-icon name="refresh-outline"></ion-icon>
+      <ion-button fill="clear" (click)="loadCharacters()" aria-label="Recargar personajes">
+        <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding" color="dark">
+<ion-content [fullscreen]="true" class="eve-content">
+  <div class="page-body">
+    @if (callbackMsg) {
+      <div class="notice ok">
+        <ion-icon name="alert-circle-outline"></ion-icon>
+        <span>{{ callbackMsg }}</span>
+      </div>
+    }
 
-  @if (callbackMsg) {
-    <div class="callback-msg success">{{ callbackMsg }}</div>
-  }
+    @if (callbackError) {
+      <div class="notice error">
+        <ion-icon name="alert-circle-outline"></ion-icon>
+        <span>{{ callbackError }}</span>
+      </div>
+    }
 
-  @if (callbackError) {
-    <div class="callback-msg error">{{ callbackError }}</div>
-  }
+    @if (loading) {
+      <div class="loading">
+        <ion-spinner name="dots"></ion-spinner>
+        <span>Cargando personajes…</span>
+      </div>
+    }
 
-  @if (loading) {
-    <div class="loading-container">
-      <ion-spinner name="crescent" color="warning"></ion-spinner>
-      <p>Cargando personajes...</p>
-    </div>
-  }
+    @if (!loading && characters.length > 0) {
+      <div class="char-list">
+        @for (char of characters; track char.character_id) {
+          <article class="char-card">
+            <img class="char-avatar" [src]="getPortraitUrl(char)" [alt]="char.character_name" />
 
-  @if (!loading && characters.length > 0) {
-    <ion-list lines="none" class="char-list">
-      @for (char of characters; track char.character_id) {
-        <ion-card class="char-card">
-          <ion-item lines="none" color="dark">
-            <ion-avatar slot="start" class="char-avatar">
-              <img [src]="getPortraitUrl(char)" [alt]="char.character_name" />
-            </ion-avatar>
+            <div class="char-main">
+              <h3>{{ char.character_name }}</h3>
 
-            <ion-label>
-              <h2 class="char-name">{{ char.character_name }}</h2>
-              <p class="char-label">
+              <div class="char-badges">
                 <ion-badge [color]="getLabelColor(char.account_label)">
                   @if (char.account_label === 'Main') {
-                    <ion-icon name="star" style="margin-right:2px; font-size:10px;"></ion-icon>
+                    <ion-icon name="star"></ion-icon>
                   }
                   {{ char.account_label }}
                 </ion-badge>
 
-                @if (isTokenExpired(char.token_expires_at)) {
-                  <ion-badge color="warning" class="ion-margin-start">Se renueva al usarlo</ion-badge>
-                } @else {
-                  <ion-badge color="success" class="ion-margin-start">Activo</ion-badge>
-                }
-              </p>
-              <p class="char-id">ID: {{ char.character_id }}</p>
-            </ion-label>
+                <span class="token-state" [class.expired]="isTokenExpired(char.token_expires_at)">
+                  <i class="dot"></i>
+                  {{ isTokenExpired(char.token_expires_at) ? 'Se renueva al usarlo' : 'Activo' }}
+                </span>
+              </div>
 
-            <div slot="end" class="char-actions">
-              <ion-button fill="clear" color="light" (click)="editLabel(char)" title="Editar etiqueta">
-                <ion-icon name="create-outline"></ion-icon>
-              </ion-button>
-              <ion-button fill="clear" color="danger" (click)="confirmDelete(char)" title="Desvincular">
-                <ion-icon name="trash-outline"></ion-icon>
-              </ion-button>
+              <span class="char-id eo-num">ID {{ char.character_id }}</span>
             </div>
-          </ion-item>
-        </ion-card>
-      }
-    </ion-list>
-  }
 
-  @if (!loading && characters.length === 0) {
-    <div class="empty-state">
-      <ion-icon name="person-outline" class="empty-icon"></ion-icon>
-      <h3>Sin personajes vinculados</h3>
-      <p>Añade tu main y tus alts usando el botón de abajo.<br>
-         Solo necesitas autorizar una vez por personaje.</p>
+            <div class="char-actions">
+              <button type="button" (click)="editLabel(char)" [attr.aria-label]="'Editar etiqueta de ' + char.character_name">
+                <ion-icon name="create-outline"></ion-icon>
+              </button>
+              <button type="button" class="danger" (click)="confirmDelete(char)" [attr.aria-label]="'Desvincular ' + char.character_name">
+                <ion-icon name="trash-outline"></ion-icon>
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    @if (!loading && characters.length === 0) {
+      <div class="empty-state">
+        <ion-icon name="person-outline"></ion-icon>
+        <h3>Sin personajes vinculados</h3>
+        <p>Vinculá tu main y tus alts. Solo se autoriza una vez por personaje y la sesión queda guardada en este dispositivo.</p>
+      </div>
+    }
+
+    <div class="add-block">
+      <ion-button expand="block" class="add-btn" (click)="addAccount()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Vincular cuenta EVE
+      </ion-button>
+      <p class="add-hint">Se abre el login oficial de EVE. Al autorizar volvés acá automáticamente.</p>
     </div>
-  }
-
-  <div class="add-btn-container">
-    <ion-button expand="block" color="warning" (click)="addAccount()" class="add-btn">
-      <ion-icon name="add-circle-outline" slot="start"></ion-icon>
-      Añadir cuenta EVE (SSO)
-    </ion-button>
-    <p class="add-hint">
-      Se abrirá el login oficial de EVE Online.<br>
-      Cuando autorices, volverás aquí automáticamente.
-    </p>
   </div>
-
 </ion-content>

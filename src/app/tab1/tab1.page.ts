@@ -6,29 +6,30 @@ import {
   IonToolbar,
   IonTitle,
   IonContent,
-  IonCard,
   IonButton,
+  IonButtons,
   IonIcon,
-  IonBadge,
-  IonSpinner,
   IonRefresher,
   IonRefresherContent,
+  IonPopover,
+  IonList,
+  IonItem,
+  IonLabel,
+  IonSkeletonText,
   AlertController
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  personCircleOutline,
   star,
   starOutline,
-  trendingUpOutline,
   logOutOutline,
-  refreshOutline,
-  cartOutline,
   storefrontOutline,
   shieldCheckmarkOutline,
+  shieldHalfOutline,
   trashOutline,
   cloudOfflineOutline,
-  timeOutline
+  timeOutline,
+  ellipsisVerticalOutline
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { EveMarketService } from '../services/eve-market.service';
@@ -55,13 +56,16 @@ interface FavoriteWithPrice {
     IonToolbar,
     IonTitle,
     IonContent,
-    IonCard,
     IonButton,
+    IonButtons,
     IonIcon,
-    IonBadge,
-    IonSpinner,
     IonRefresher,
-    IonRefresherContent
+    IonRefresherContent,
+    IonPopover,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonSkeletonText
   ]
 })
 export class Tab1Page implements OnInit, OnDestroy {
@@ -80,18 +84,16 @@ export class Tab1Page implements OnInit, OnDestroy {
     private alertCtrl: AlertController
   ) {
     addIcons({
-      personCircleOutline,
       star,
       starOutline,
-      trendingUpOutline,
       logOutOutline,
-      refreshOutline,
-      cartOutline,
       storefrontOutline,
       shieldCheckmarkOutline,
+      shieldHalfOutline,
       trashOutline,
       cloudOfflineOutline,
-      timeOutline
+      timeOutline,
+      ellipsisVerticalOutline
     });
   }
 
@@ -231,6 +233,17 @@ export class Tab1Page implements OnInit, OnDestroy {
     const relative = relativeTime(this.lastSyncAt);
     const absolute = formatDateTime(this.lastSyncAt);
     return `${relative} (${absolute})`;
+  }
+
+  /** «+2.4 · Positiva» según el estado de seguridad del piloto. */
+  get securityLabel(): string {
+    const sec = this.user?.securityStatus;
+    if (sec === undefined || sec === null) {
+      return 'Sin datos';
+    }
+    const value = `${sec >= 0 ? '+' : ''}${sec.toFixed(1)}`;
+    const band = sec >= 5 ? 'Alta' : sec >= 0 ? 'Positiva' : sec >= -5 ? 'Negativa' : 'Criminal';
+    return `${value} · ${band}`;
   }
 
   get offlineMessage(): string {

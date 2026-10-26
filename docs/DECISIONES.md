@@ -7,6 +7,23 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-25 — Rediseño visual «Neon Console»
+
+- **Dark-only, un solo acento y tokens propios** (`src/theme/tokens.scss`): fondo `#05070c`, superficie `#0a0f16`,
+  acento cian `#33d6e8`, semánticos verde/ámbar/rojo; `variables.scss` mapea todos los `--ion-color-*`. Se elimina
+  el toggle de tema (`initDarkMode`) y se usa `dark.always.css`. Motivo: la app se usa de noche en el celular y el
+  toggle nunca se persistía; una sola fuente de verdad evita hex sueltos por pantalla.
+- **Tipografía bundleada**: Chakra Petch (display) + JetBrains Mono (números tabulares) vía `@fontsource`. Motivo:
+  la app es 100% local, no puede depender de un CDN.
+- **Chrome compartido en `global.scss`** (`.eve-toolbar`/`.eve-content`) y headers sin `[translucent]`. Motivo: el
+  translúcido dejaba el header transparente sobre el contenido y el CSS estaba duplicado en tres tabs.
+- **Detalle de Mercado como bottom sheet** (`ion-modal`, breakpoints 0.7/0.95) y no como card que empuja la lista;
+  la preselección de PLEX no lo abre. **Logout y «Borrar todos mis datos»** pasan a un `ion-popover` del header y se
+  elimina la tab «Salir» (quedan 4). Motivo: el detalle no debe romper el contexto de la lista y una acción
+  destructiva no merece una pestaña.
+- **Icono y splash propios con monograma «EO»** (sin arte ni logo de EVE), splash oscuro y system bars claras.
+  Motivo: riesgo de impersonación en Play Store y coherencia con el tema.
+
 ## 2026-10-24 — Fase 4 (limpieza y hardening)
 
 - **Se eliminan los plugins muertos del template** (`camera`, `filesystem`, `preferences`, `haptics`, `keyboard`,

@@ -1,0 +1,58 @@
+/**
+ * Tokens de diseño — "Neon Console"
+ * ---------------------------------------------------------------------------
+ * Fuente única de verdad para color, tipografía, radios y densidad.
+ * Ningún componente de página debe volver a escribir un hex suelto: si falta
+ * un valor, se agrega acá.
+ */
+
+:root {
+  /* Superficies ---------------------------------------------------------- */
+  --eo-bg: #05070c;
+  --eo-bg-elevated: #080c13;
+  --eo-surface: #0a0f16;
+  --eo-surface-2: #101823;
+  --eo-surface-3: #16202d;
+  --eo-border: #1d2836;
+  --eo-border-strong: #2a3a4d;
+
+  /* Texto --------------------------------------------------------------- */
+  --eo-text: #e6edf7;
+  --eo-text-dim: #a3b1c4;
+  --eo-text-muted: #8494a8;
+
+  /* Acento y estados ---------------------------------------------------- */
+  --eo-accent: #33d6e8;
+  --eo-accent-strong: #7ae7f3;
+  --eo-accent-bg: rgba(51, 214, 232, 0.12);
+  --eo-accent-border: rgba(51, 214, 232, 0.32);
+  --eo-ok: #3ddc97;
+  --eo-ok-bg: rgba(61, 220, 151, 0.12);
+  --eo-warn: #f4b942;
+  --eo-warn-bg: rgba(244, 185, 66, 0.1);
+  --eo-danger: #ff6b6b;
+  --eo-danger-bg: rgba(255, 107, 107, 0.12);
+  --eo-star: #f5c451;
+
+  /* Sombras ------------------------------------------------------------- */
+  --eo-shadow-card: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --eo-glow-accent: 0 0 16px rgba(51, 214, 232, 0.22);
+
+  /* Geometría y densidad ------------------------------------------------ */
+  --eo-radius-sm: 8px;
+  --eo-radius: 12px;
+  --eo-radius-lg: 16px;
+  --eo-page-x: 16px;
+
+  /* Tipografía ---------------------------------------------------------- */
+  --eo-font-display: 'Chakra Petch', 'Roboto', system-ui, sans-serif;
+  --eo-font-body: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --eo-font-mono: 'JetBrains Mono', ui-monospace, 'Roboto Mono', monospace;
+
+  --eo-fs-micro: 11px; // etiquetas en mayúscula con tracking
+  --eo-fs-sm: 13px;
+  --eo-fs-md: 15px;
+  --eo-fs-lg: 18px;
+  --eo-fs-xl: 22px;
+  --eo-fs-xxl: 28px;
+}

@@ -1,2 +1,94 @@
-// For information on how to create your own theme, please refer to:
-// https://ionicframework.com/docs/theming/
+// Mapa de Ionic → tokens propios.
+// Todo lo que sea color de un componente de Ionic (toast, chip, segment,
+// searchbar, accordion, badge, alert…) sale de acá. Los componentes de página
+// usan directamente los tokens de `tokens.scss`.
+@use './tokens';
+
+:root {
+  --ion-font-family: var(--eo-font-body);
+
+  /* Base */
+  --ion-background-color: var(--eo-bg);
+  --ion-background-color-rgb: 5, 7, 12;
+  --ion-text-color: var(--eo-text);
+  --ion-text-color-rgb: 230, 237, 247;
+
+  --ion-toolbar-background: var(--eo-surface);
+  --ion-toolbar-color: var(--eo-text);
+  --ion-item-background: var(--eo-surface);
+  --ion-card-background: var(--eo-surface);
+  --ion-tab-bar-background: var(--eo-surface);
+  --ion-border-color: var(--eo-border);
+
+  /* primary = acento cian */
+  --ion-color-primary: #33d6e8;
+  --ion-color-primary-rgb: 51, 214, 232;
+  --ion-color-primary-contrast: #04141a;
+  --ion-color-primary-contrast-rgb: 4, 20, 26;
+  --ion-color-primary-shade: #2dbccc;
+  --ion-color-primary-tint: #47daea;
+
+  /* secondary = azul acero (acciones secundarias) */
+  --ion-color-secondary: #4f8fb3;
+  --ion-color-secondary-rgb: 79, 143, 179;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #467e9e;
+  --ion-color-secondary-tint: #619cbd;
+
+  /* success = verde compra */
+  --ion-color-success: #3ddc97;
+  --ion-color-success-rgb: 61, 220, 151;
+  --ion-color-success-contrast: #04140d;
+  --ion-color-success-contrast-rgb: 4, 20, 13;
+  --ion-color-success-shade: #36c285;
+  --ion-color-success-tint: #50e0a1;
+
+  /* warning = ámbar dato viejo / offline */
+  --ion-color-warning: #f4b942;
+  --ion-color-warning-rgb: 244, 185, 66;
+  --ion-color-warning-contrast: #1a1203;
+  --ion-color-warning-contrast-rgb: 26, 18, 3;
+  --ion-color-warning-shade: #d7a33a;
+  --ion-color-warning-tint: #f5c055;
+
+  /* danger */
+  --ion-color-danger: #ff6b6b;
+  --ion-color-danger-rgb: 255, 107, 107;
+  --ion-color-danger-contrast: #1a0505;
+  --ion-color-danger-contrast-rgb: 26, 5, 5;
+  --ion-color-danger-shade: #e05e5e;
+  --ion-color-danger-tint: #ff7a7a;
+
+  /* medium */
+  --ion-color-medium: #6b7d92;
+  --ion-color-medium-rgb: 107, 125, 146;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #5e6e80;
+  --ion-color-medium-tint: #7a8a9d;
+
+  /* dark / light (badges, botones) */
+  --ion-color-dark: #0a0f16;
+  --ion-color-dark-rgb: 10, 15, 22;
+  --ion-color-dark-contrast: #e6edf7;
+  --ion-color-dark-contrast-rgb: 230, 237, 247;
+  --ion-color-dark-shade: #090d13;
+  --ion-color-dark-tint: #1b2027;
+
+  --ion-color-light: #e6edf7;
+  --ion-color-light-rgb: 230, 237, 247;
+  --ion-color-light-contrast: #05070c;
+  --ion-color-light-contrast-rgb: 5, 7, 12;
+  --ion-color-light-shade: #caced9;
+  --ion-color-light-tint: #e9eff8;
+
+  /* Superficies de componentes de Ionic que no leen --ion-background-color */
+  --ion-overlay-background-color: var(--eo-surface-2);
+  --ion-tab-bar-color: var(--eo-text-muted);
+  --ion-tab-bar-color-selected: var(--eo-accent);
+  --ion-searchbar-background: var(--eo-surface-2);
+  --ion-searchbar-color: var(--eo-text);
+  --ion-searchbar-placeholder-color: var(--eo-text-muted);
+  --ion-searchbar-icon-color: var(--eo-accent);
+}

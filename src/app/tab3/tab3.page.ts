@@ -15,7 +15,6 @@ import {
   IonToolbar,
   IonTitle,
   IonContent,
-  IonCard,
   IonButton,
   IonIcon,
   IonSpinner,
@@ -29,15 +28,8 @@ import {
   trendingDownOutline,
   removeOutline,
   analyticsOutline,
-  cartOutline,
-  trashOutline,
-  arrowUpOutline,
-  arrowDownOutline,
-  calendarOutline,
-  statsChartOutline,
-  shieldCheckmarkOutline,
-  star,
-  starOutline,
+  closeOutline,
+  storefrontOutline,
   cloudOfflineOutline
 } from 'ionicons/icons';
 import { EveMarketService } from '../services/eve-market.service';
@@ -60,7 +52,6 @@ Chart.register(...registerables);
     IonToolbar,
     IonTitle,
     IonContent,
-    IonCard,
     IonButton,
     IonIcon,
     IonSpinner,
@@ -102,15 +93,8 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
       trendingDownOutline,
       removeOutline,
       analyticsOutline,
-      cartOutline,
-      trashOutline,
-      arrowUpOutline,
-      arrowDownOutline,
-      calendarOutline,
-      statsChartOutline,
-      shieldCheckmarkOutline,
-      star,
-      starOutline,
+      closeOutline,
+      storefrontOutline,
       cloudOfflineOutline
     });
   }
@@ -280,15 +264,19 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
     const lowPrices = data.map(d => d.lowest || d.average);
 
     const isPositive = this.priceChangePercent >= 0;
-    const primaryLineColor = isPositive ? '#38bdf8' : '#f87171';
+    const accent = this.token('--eo-accent', '#33d6e8');
+    const danger = this.token('--eo-danger', '#ff6b6b');
+    const ok = this.token('--eo-ok', '#3ddc97');
+    const warn = this.token('--eo-warn', '#f4b942');
+    const textMuted = this.token('--eo-text-muted', '#8494a8');
+    const border = this.token('--eo-border', '#1d2836');
+    const surface = this.token('--eo-surface-2', '#101823');
+    const mono = this.token('--eo-font-mono', 'monospace');
+
+    const primaryLineColor = isPositive ? accent : danger;
     const gradientFill = ctx.createLinearGradient(0, 0, 0, 240);
-    if (isPositive) {
-      gradientFill.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
-      gradientFill.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
-    } else {
-      gradientFill.addColorStop(0, 'rgba(248, 113, 113, 0.35)');
-      gradientFill.addColorStop(1, 'rgba(248, 113, 113, 0.0)');
-    }
+    gradientFill.addColorStop(0, this.rgba(primaryLineColor, 0.28));
+    gradientFill.addColorStop(1, this.rgba(primaryLineColor, 0));
 
     this.chartInstance = new Chart(ctx, {
       type: 'line',
@@ -296,22 +284,22 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
         labels,
         datasets: [
           {
-            label: 'Precio Promedio ISK',
+            label: 'Promedio',
             data: avgPrices,
             borderColor: primaryLineColor,
             backgroundColor: gradientFill,
-            borderWidth: 2.5,
+            borderWidth: 2,
             fill: true,
             tension: 0.3,
-            pointRadius: data.length > 20 ? 0 : 3,
-            pointHoverRadius: 6,
-            pointBackgroundColor: '#ffffff',
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointBackgroundColor: primaryLineColor,
             pointBorderColor: primaryLineColor
           },
           {
             label: 'Máximo',
             data: highPrices,
-            borderColor: 'rgba(52, 211, 153, 0.4)',
+            borderColor: this.rgba(ok, 0.45),
             borderDash: [4, 4],
             borderWidth: 1,
             fill: false,
@@ -320,7 +308,7 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
           {
             label: 'Mínimo',
             data: lowPrices,
-            borderColor: 'rgba(251, 146, 60, 0.4)',
+            borderColor: this.rgba(warn, 0.45),
             borderDash: [4, 4],
             borderWidth: 1,
             fill: false,
@@ -339,17 +327,21 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
           legend: {
             display: true,
             labels: {
-              color: '#94a3b8',
-              font: { size: 10 }
+              color: textMuted,
+              boxWidth: 8,
+              boxHeight: 8,
+              usePointStyle: true,
+              font: { size: 10, family: mono }
             }
           },
           tooltip: {
-            backgroundColor: 'rgba(15, 23, 42, 0.95)',
-            titleColor: '#38bdf8',
-            bodyColor: '#ffffff',
-            borderColor: 'rgba(56, 189, 248, 0.3)',
+            backgroundColor: surface,
+            titleColor: accent,
+            bodyColor: this.token('--eo-text', '#e6edf7'),
+            borderColor: border,
             borderWidth: 1,
             padding: 10,
+            displayColors: false,
             callbacks: {
               label: (context: any) => {
                 const val = context.parsed.y;
@@ -360,30 +352,49 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
         },
         scales: {
           x: {
+            border: { color: border },
             grid: {
-              color: 'rgba(51, 65, 85, 0.3)'
+              color: this.rgba(border, 0.4),
+              drawTicks: false
             },
             ticks: {
-              color: '#64748b',
-              font: { size: 9 },
+              color: textMuted,
+              font: { size: 9, family: mono },
               maxRotation: 0,
               autoSkip: true,
-              maxTicksLimit: 7
+              maxTicksLimit: 6
             }
           },
           y: {
+            border: { display: false },
             grid: {
-              color: 'rgba(51, 65, 85, 0.3)'
+              color: this.rgba(border, 0.4),
+              drawTicks: false
             },
             ticks: {
-              color: '#94a3b8',
-              font: { size: 9 },
+              color: textMuted,
+              font: { size: 9, family: mono },
+              maxTicksLimit: 5,
               callback: (value: any) => this.formatIskShort(Number(value))
             }
           }
         }
       }
     });
+  }
+
+  /** Lee un token CSS para que la gráfica use exactamente los mismos colores. */
+  private token(name: string, fallback: string): string {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return value || fallback;
+  }
+
+  private rgba(hex: string, alpha: number): string {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
   private destroyChart() {

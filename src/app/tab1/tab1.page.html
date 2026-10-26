@@ -1,134 +1,181 @@
-<ion-header [translucent]="true">
+<ion-header>
   <ion-toolbar class="eve-toolbar">
-    <ion-title>Piloto & Favoritos</ion-title>
-    <ion-button slot="end" fill="clear" color="light" (click)="logout()">
-      <ion-icon name="log-out-outline" slot="icon-only"></ion-icon>
-    </ion-button>
+    <ion-title>Piloto</ion-title>
+    <ion-buttons slot="end">
+      <ion-button id="profile-menu-trigger" fill="clear" aria-label="Ajustes de la cuenta">
+        <ion-icon slot="icon-only" name="ellipsis-vertical-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
+<ion-popover trigger="profile-menu-trigger" triggerAction="click" [dismissOnSelect]="true" class="eo-menu">
+  <ng-template>
+    <ion-content>
+      <ion-list lines="none">
+        <ion-item button (click)="logout()">
+          <ion-icon slot="start" name="log-out-outline"></ion-icon>
+          <ion-label>Cerrar sesión</ion-label>
+        </ion-item>
+        <ion-item button (click)="deleteAllData()">
+          <ion-icon slot="start" name="trash-outline"></ion-icon>
+          <ion-label color="danger">Borrar todos mis datos</ion-label>
+        </ion-item>
+      </ion-list>
+    </ion-content>
+  </ng-template>
+</ion-popover>
+
 <ion-content [fullscreen]="true" class="eve-content">
   <!-- Aviso de modo offline: los precios son la última foto real guardada -->
-  <div class="offline-banner" *ngIf="offline">
-    <ion-icon name="cloud-offline-outline"></ion-icon>
-    <div class="offline-text">
-      <strong>Aplicación en modo Offline</strong>
-      <span>{{ offlineMessage }}</span>
+  @if (offline) {
+    <div class="offline-banner">
+      <ion-icon name="cloud-offline-outline"></ion-icon>
+      <div class="offline-text">
+        <strong>Aplicación en modo offline</strong>
+        <span>{{ offlineMessage }}</span>
+      </div>
     </div>
-  </div>
+  }
 
   <ion-refresher slot="fixed" (ionRefresh)="refreshPrices($event)">
     <ion-refresher-content pullingText="Desliza para actualizar precios" refreshingSpinner="crescent"></ion-refresher-content>
   </ion-refresher>
 
-  <!-- Tarjeta de Perfil del Piloto -->
-  <div class="pilot-profile-card">
-    <div class="portrait-container">
+  <!-- Perfil del piloto -->
+  <section class="pilot-card">
+    <div class="pilot-id">
       <img
         [src]="getPortraitSrc()"
-        alt="Portrait de Piloto"
+        alt="Retrato del piloto"
         class="pilot-portrait"
         (error)="onPortraitError($event)"
       />
-      <div class="online-indicator"></div>
-    </div>
-    <div class="pilot-info">
-      <span class="security-badge">
-        {{ (user?.securityStatus !== undefined && user?.securityStatus !== null) ? ((user?.securityStatus! >= 0 ? '+' : '') + user?.securityStatus?.toFixed(1)) : '+5.0' }} CONCORD Clean
-      </span>
-      <h2>{{ user?.username || 'Piloto EVE' }}</h2>
-      <p class="corp-name">
-        <span class="corp-logos" *ngIf="user?.corporationLogoUrl || user?.allianceLogoUrl">
-          <img *ngIf="user?.corporationLogoUrl" [src]="user?.corporationLogoUrl" alt="Corp Logo" class="corp-logo-img" [title]="user?.corporation" />
-          <img *ngIf="user?.allianceLogoUrl" [src]="user?.allianceLogoUrl" alt="Alliance Logo" class="corp-logo-img" [title]="user?.alliance" />
-        </span>
-        <ion-icon name="shield-checkmark-outline" *ngIf="!user?.corporationLogoUrl && !user?.allianceLogoUrl"></ion-icon>
-        <span class="corp-label">
-          <ng-container *ngIf="user?.corporation; else independent">
-            Piloto de: <strong>{{ user?.corporation }}</strong><span *ngIf="user?.alliance">, <strong>{{ user?.alliance }}</strong></span>
-          </ng-container>
-          <ng-template #independent>Piloto Independiente</ng-template>
-        </span>
-      </p>
-      <div class="hub-location">
-        <ion-icon name="storefront-outline"></ion-icon>
-        <span>Hub Principal: <strong>Jita IV - Moon 4 (The Forge)</strong></span>
+      <div class="pilot-main">
+        <span class="eo-eyebrow">Perfil de piloto</span>
+        <h2>{{ user?.username || 'Piloto EVE' }}</h2>
+
+        <p class="pilot-corp">
+          @if (user?.corporationLogoUrl || user?.allianceLogoUrl) {
+            <span class="corp-logos">
+              @if (user.corporationLogoUrl) {
+                <img [src]="user.corporationLogoUrl" [alt]="'Corporación ' + user.corporation" [title]="user.corporation" />
+              }
+              @if (user.allianceLogoUrl) {
+                <img [src]="user.allianceLogoUrl" [alt]="'Alianza ' + user.alliance" [title]="user.alliance" />
+              }
+            </span>
+          } @else {
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+          }
+
+          <span>
+            @if (user?.corporation) {
+              {{ user.corporation }}@if (user.alliance) { <span class="alliance"> · {{ user.alliance }}</span> }
+            } @else {
+              Piloto independiente
+            }
+          </span>
+        </p>
       </div>
-      <ion-button fill="clear" color="danger" size="small" (click)="deleteAllData()" class="delete-data-btn">
-        <ion-icon name="trash-outline" slot="start"></ion-icon>
-        Borrar todos mis datos
+    </div>
+
+    <div class="pilot-meta">
+      <div class="meta-cell">
+        <span class="eo-eyebrow">Seguridad</span>
+        <span class="meta-value">
+          <ion-icon name="shield-half-outline"></ion-icon>
+          {{ securityLabel }}
+        </span>
+      </div>
+      <div class="meta-cell">
+        <span class="eo-eyebrow">Hub de comercio</span>
+        <span class="meta-value">
+          <ion-icon name="storefront-outline"></ion-icon>
+          Jita IV - 4
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Favoritos -->
+  <div class="section-header">
+    <div class="section-title">
+      <h3>Favoritos</h3>
+      <span class="eo-eyebrow">{{ favorites.length }} en seguimiento</span>
+    </div>
+    <ion-icon name="star" class="section-icon"></ion-icon>
+  </div>
+
+  @if (favorites.length === 0) {
+    <div class="empty-state">
+      <ion-icon name="star-outline"></ion-icon>
+      <h4>Todavía no seguís ningún ítem</h4>
+      <p>Buscá cualquier ítem del catálogo del SDE y tocá la estrella para verlo acá con su precio de Jita.</p>
+      <ion-button fill="outline" (click)="goToMarket()">
+        <ion-icon slot="start" name="storefront-outline"></ion-icon>
+        Explorar mercado
       </ion-button>
     </div>
-  </div>
+  }
 
-  <!-- Sección de Favoritos del Mercado -->
-  <div class="section-header">
-    <div class="title-with-icon">
-      <ion-icon name="star" class="star-icon"></ion-icon>
-      <h3>Mis Ítems Favoritos</h3>
+  @if (favorites.length > 0) {
+    <div class="favorites-list">
+      @for (fav of favorites; track fav.item.typeId) {
+        <article class="fav-card eo-tappable" (click)="analyzeItem(fav.item)">
+          <img
+            class="fav-icon"
+            [src]="fav.item.iconUrl || 'https://wsrv.nl/?url=https://images.evetech.net/types/' + fav.item.typeId + '/icon?size=64&w=64'"
+            [alt]="fav.item.name"
+          />
+
+          <div class="fav-body">
+            <span class="eo-eyebrow">{{ fav.item.groupName || 'Ítem' }}</span>
+            <h4 class="fav-name">{{ fav.item.name }}</h4>
+
+            @if (fav.loading) {
+              <div class="fav-skeleton">
+                <ion-skeleton-text [animated]="true" class="skeleton-price"></ion-skeleton-text>
+                <ion-skeleton-text [animated]="true" class="skeleton-price short"></ion-skeleton-text>
+              </div>
+            } @else if (fav.unavailable) {
+              <p class="fav-empty">
+                <ion-icon name="cloud-offline-outline"></ion-icon>
+                Sin precio guardado. Conectate una vez para verlo offline.
+              </p>
+            } @else if (fav.price) {
+              <div class="fav-prices">
+                <div class="price-cell">
+                  <span class="eo-eyebrow">{{ fav.price.source === 'average' ? 'Promedio 24 h' : 'Venta mín.' }}</span>
+                  <span class="price-value sell eo-num">{{ formatIsk(fav.price.sellMin) }}</span>
+                </div>
+                @if (fav.price.source !== 'average') {
+                  <div class="price-cell">
+                    <span class="eo-eyebrow">Compra máx.</span>
+                    <span class="price-value buy eo-num">{{ formatIsk(fav.price.buyMax) }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (!fav.loading && fav.price) {
+              <span class="fav-age">
+                <ion-icon name="time-outline"></ion-icon>
+                {{ fav.price.stale ? 'Guardado' : 'Actualizado' }} {{ priceAge(fav.price.fetchedAt) }}
+              </span>
+            }
+          </div>
+
+          <button
+            type="button"
+            class="fav-remove"
+            (click)="removeFavorite(fav.item, $event)"
+            [attr.aria-label]="'Quitar ' + fav.item.name + ' de favoritos'"
+          >
+            <ion-icon name="star"></ion-icon>
+          </button>
+        </article>
+      }
     </div>
-    <ion-badge color="primary">{{ favorites.length }} en seguimiento</ion-badge>
-  </div>
-
-  <!-- Estado vacío si no hay favoritos -->
-  <div class="empty-state" *ngIf="favorites.length === 0">
-    <ion-icon name="cart-outline"></ion-icon>
-    <h4>Aún no tienes favoritos</h4>
-    <p>Explora el catálogo del mercado en la Tab 2 y presiona la estrella en cualquier ítem.</p>
-    <ion-button fill="outline" color="primary" (click)="goToMarket()">
-      Explorar Mercado de Jita
-    </ion-button>
-  </div>
-
-  <!-- Lista de Favoritos -->
-  <div class="favorites-grid" *ngIf="favorites.length > 0">
-    <ion-card *ngFor="let fav of favorites" class="market-item-card" (click)="analyzeItem(fav.item)">
-      <div class="card-top">
-        <div class="item-visual">
-          <img [src]="fav.item.iconUrl || 'https://wsrv.nl/?url=https://images.evetech.net/types/' + fav.item.typeId + '/icon?size=64&w=64'" [alt]="fav.item.name" />
-        </div>
-        <div class="item-meta">
-          <span class="item-category">{{ fav.item.groupName }}</span>
-          <h4 class="item-name">{{ fav.item.name }}</h4>
-          <span class="station-tag">{{ fav.price?.stationName || 'Jita 4-4' }}</span>
-        </div>
-        <button class="remove-fav-btn" (click)="removeFavorite(fav.item, $event)" title="Quitar de favoritos">
-          <ion-icon name="star"></ion-icon>
-        </button>
-      </div>
-
-      <div class="card-pricing" [class.single-price]="fav.price?.source === 'average'" *ngIf="!fav.loading && !fav.unavailable">
-        <div class="price-box sell">
-          <span class="label">{{ fav.price?.source === 'average' ? 'Precio promedio 24 h' : 'Venta Mín (Jita Sell)' }}</span>
-          <span class="value">{{ formatIsk(fav.price?.sellMin) }}</span>
-        </div>
-        <div class="price-box buy" *ngIf="fav.price?.source !== 'average'">
-          <span class="label">Compra Máx (Jita Buy)</span>
-          <span class="value">{{ formatIsk(fav.price?.buyMax) }}</span>
-        </div>
-      </div>
-
-      <div class="price-age" *ngIf="!fav.loading && !fav.unavailable && fav.price">
-        <ion-icon name="time-outline"></ion-icon>
-        <span>{{ fav.price.stale ? 'Dato guardado' : 'Actualizado' }} {{ priceAge(fav.price.fetchedAt) }}</span>
-      </div>
-
-      <div class="price-loading-box" *ngIf="fav.loading">
-        <ion-spinner name="dots"></ion-spinner>
-        <span>Consultando ESI (Tranquility)…</span>
-      </div>
-
-      <div class="price-unavailable" *ngIf="!fav.loading && fav.unavailable">
-        <ion-icon name="cloud-offline-outline"></ion-icon>
-        <span>Sin precio guardado. Conectate a internet una vez para verlo offline.</span>
-      </div>
-
-      <div class="card-actions">
-        <ion-button fill="clear" size="small" color="secondary" (click)="analyzeItem(fav.item)">
-          <ion-icon name="trending-up-outline" slot="start"></ion-icon>
-          Ver Tendencia en Analyzer
-        </ion-button>
-      </div>
-    </ion-card>
-  </div>
+  }
 </ion-content>

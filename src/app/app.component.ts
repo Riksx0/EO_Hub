@@ -16,7 +16,6 @@ export class AppComponent {
   private readonly auth = inject(AuthService);
 
   constructor() {
-    this.initDarkMode();
     void this.db.init().catch((error) => console.error('[db] no se pudo abrir la base', error));
     void this.initDeepLinks();
   }
@@ -31,14 +30,5 @@ export class AppComponent {
     if (launch?.url) {
       void this.auth.handleCallbackUrl(launch.url);
     }
-  }
-
-  private initDarkMode() {
-    const savedTheme = localStorage.getItem('darkMode');
-    const isDark = savedTheme !== null 
-      ? savedTheme === 'true'
-      : window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    document.documentElement.classList.toggle('ion-palette-dark', isDark);
   }
 }

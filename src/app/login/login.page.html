@@ -1,49 +1,49 @@
 <ion-content [fullscreen]="true" class="login-content">
-  <div class="space-bg">
-    <div class="stars"></div>
+  <div class="login-bg">
     <div class="login-wrapper">
-      <div class="brand-header">
-        <div class="logo-circle">
-          <ion-icon name="rocket-outline"></ion-icon>
-        </div>
+      <header class="brand">
+        <div class="brand-mark" aria-hidden="true">EO</div>
         <h1>EO HUB</h1>
-        <p class="subtitle">MARKET MANAGER &amp; ANALYZER</p>
-        <span class="jita-badge">Tranquility Live Feed</span>
-      </div>
+        <p class="tagline">Mercado y análisis de Jita 4-4</p>
+        <span class="live-badge"><i></i> Tranquility · ESI</span>
+      </header>
 
-      <ion-card class="login-card">
-        <ion-card-header>
-          <ion-card-title>Entrar con EVE Online</ion-card-title>
-          <ion-card-subtitle>
-            Se abrirá el login oficial de EVE. Autorizá una vez y tu sesión queda guardada en este dispositivo.
-          </ion-card-subtitle>
-        </ion-card-header>
+      <section class="login-card">
+        <h2>Entrar con EVE Online</h2>
+        <p class="sub">
+          Se abre el login oficial de EVE. Autorizás una vez y la sesión queda guardada en este dispositivo.
+        </p>
 
-        <ion-card-content>
-          <div class="message-box error" *ngIf="errorMsg">
+        @if (errorMsg) {
+          <div class="message-box error">
             <ion-icon name="alert-circle-outline"></ion-icon>
             <span>{{ errorMsg }}</span>
           </div>
+        }
 
-          <div class="message-box success" *ngIf="successMsg">
+        @if (successMsg) {
+          <div class="message-box success">
             <ion-icon name="checkmark-circle-outline"></ion-icon>
             <span>{{ successMsg }}</span>
           </div>
+        }
 
-          <button type="button" class="eve-submit-btn" [disabled]="loading" (click)="login()">
-            <span *ngIf="!loading">ENTRAR CON EVE</span>
-            <ion-spinner name="crescent" *ngIf="loading"></ion-spinner>
-          </button>
+        <button type="button" class="eve-submit-btn" [disabled]="loading" (click)="login()">
+          @if (loading) {
+            <ion-spinner name="crescent"></ion-spinner>
+          } @else {
+            Entrar con EVE
+          }
+        </button>
 
-          <div class="info-footer">
-            <small>
-              <ion-icon name="shield-checkmark-outline"></ion-icon>
-              <strong>SSO oficial:</strong> no guardamos tu contraseña. El token de acceso vive en este dispositivo
-              y podés borrar todos tus datos desde el perfil.
-            </small>
-          </div>
-        </ion-card-content>
-      </ion-card>
+        <p class="foot">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+          <span>
+            <strong>SSO oficial.</strong> No guardamos tu contraseña. El token queda en este dispositivo y podés
+            borrar todos tus datos desde el perfil.
+          </span>
+        </p>
+      </section>
     </div>
   </div>
 </ion-content>
