@@ -34,7 +34,7 @@ import {
 } from 'ionicons/icons';
 import { EveMarketService } from '../services/eve-market.service';
 import { AuthService } from '../services/auth.service';
-import { EveItem, PriceHistoryPoint } from '../models/eve-market.model';
+import { EveItem, MarketPrice, PriceHistoryPoint } from '../models/eve-market.model';
 import { Chart, registerables } from 'chart.js';
 import { Subscription } from 'rxjs';
 
@@ -69,6 +69,10 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
   timeframeDays: number = 30;
   loadingChart: boolean = false;
   historyUnavailable: boolean = false;
+  /** ESI no publica serie diaria para este ítem (PLEX se mueve por contratos). */
+  seriesMissing: boolean = false;
+  /** Precio actual de mercado: reemplaza al promedio cuando no hay serie. */
+  currentMarketPrice: MarketPrice | null = null;
 
   // Métricas de análisis
   priceChangePercent: number = 0;
@@ -177,21 +181,42 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
     const item = this.selectedItem;
     this.loadingChart = true;
     this.historyUnavailable = false;
+    this.seriesMissing = false;
     this.cdr.detectChanges();
 
     try {
-      const data = await this.marketService.getPriceHistory(item.typeId, this.timeframeDays);
+      const result = await this.marketService.getPriceHistory(item.typeId, this.timeframeDays);
       if (this.selectedItem?.typeId !== item.typeId) {
         return;
       }
-      this.historyData = data;
-      this.historyUnavailable = data.length === 0;
-      this.calculateMetrics(data);
+      this.historyData = result.points;
+      this.historyUnavailable = result.points.length === 0;
+      this.seriesMissing = result.seriesMissing;
+      this.calculateMetrics(result.points);
+
+      if (result.seriesMissing) {
+        // PLEX y otros ítems sin serie: mostrar el precio actual en vez de «—».
+        this.trendMessage =
+          'Sin serie histórica: ESI no publica historial diario de este ítem. Se muestra el precio actual del mercado.';
+        this.currentMarketPrice = null;
+        try {
+          const price = await this.marketService.getMarketPrice(item.typeId);
+          if (this.selectedItem?.typeId !== item.typeId) {
+            return;
+          }
+          this.currentMarketPrice = price;
+        } catch {
+          this.currentMarketPrice = null;
+        }
+      } else {
+        this.currentMarketPrice = null;
+      }
+
       this.loadingChart = false;
       this.cdr.detectChanges();
 
-      if (data.length > 0) {
-        setTimeout(() => this.renderChart(data), 50);
+      if (result.points.length > 0) {
+        setTimeout(() => this.renderChart(result.points), 50);
       } else {
         this.destroyChart();
       }
@@ -201,11 +226,29 @@ export class Tab3Page implements OnInit, AfterViewInit, OnDestroy {
       }
       this.historyData = [];
       this.historyUnavailable = true;
+      this.seriesMissing = false;
+      this.currentMarketPrice = null;
       this.calculateMetrics([]);
       this.loadingChart = false;
       this.destroyChart();
       this.cdr.detectChanges();
     }
+  }
+
+  /** Valor de la primera métrica: promedio de la serie o precio actual si falta. */
+  get metricPrice(): number {
+    if (!this.seriesMissing) {
+      return this.currentAveragePrice;
+    }
+    const price = this.currentMarketPrice;
+    return price?.sellMin ?? price?.averagePrice ?? 0;
+  }
+
+  get metricLabel(): string {
+    if (this.seriesMissing) {
+      return this.metricPrice > 0 ? this.formatIsk(this.metricPrice) : '—';
+    }
+    return this.historyUnavailable ? '—' : this.formatIsk(this.metricPrice);
   }
 
   calculateMetrics(data: PriceHistoryPoint[]) {

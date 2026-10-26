@@ -154,8 +154,8 @@
 <ion-modal
   class="item-sheet"
   [isOpen]="detailOpen"
-  [initialBreakpoint]="0.7"
-  [breakpoints]="[0, 0.7, 0.95]"
+  [initialBreakpoint]="0.85"
+  [breakpoints]="[0, 0.85, 0.95]"
   [handle]="true"
   (didDismiss)="closeDetail()"
 >
@@ -174,6 +174,26 @@
           </button>
         </div>
 
+        <!-- Acciones: van arriba de la tabla de órdenes -->
+        <div class="sheet-actions">
+          <ion-button expand="block" class="primary-action" (click)="goToAnalyzer(selectedItem)">
+            <ion-icon slot="start" name="trending-up-outline"></ion-icon>
+            Analizar tendencia
+          </ion-button>
+
+          <div class="sheet-toggles">
+            <ion-button expand="block" fill="outline" size="small" [class.is-on]="isFavorite(selectedItem.typeId)" (click)="toggleFavorite(selectedItem)">
+              <ion-icon slot="start" [name]="isFavorite(selectedItem.typeId) ? 'star' : 'star-outline'"></ion-icon>
+              {{ isFavorite(selectedItem.typeId) ? 'En favoritos' : 'Favorito' }}
+            </ion-button>
+            <ion-button expand="block" fill="outline" size="small" [class.is-on]="isInAnalyzer(selectedItem.typeId)" (click)="toggleAnalyzer(selectedItem)">
+              <ion-icon slot="start" [name]="isInAnalyzer(selectedItem.typeId) ? 'trending-up' : 'trending-up-outline'"></ion-icon>
+              {{ isInAnalyzer(selectedItem.typeId) ? 'En analyzer' : 'Analyzer' }}
+            </ion-button>
+          </div>
+        </div>
+
+        <!-- Resumen de precio del mercado -->
         <div class="sheet-price">
           <div class="station-line">
             <ion-icon name="storefront-outline"></ion-icon>
@@ -223,23 +243,72 @@
           }
         </div>
 
-        <div class="sheet-actions">
-          <ion-button expand="block" class="primary-action" (click)="goToAnalyzer(selectedItem)">
-            <ion-icon slot="start" name="trending-up-outline"></ion-icon>
-            Analizar tendencia
-          </ion-button>
+        <!-- Libro de órdenes de venta de The Forge -->
+        <section class="orders-block">
+          <header class="orders-head">
+            <div>
+              <h3>Órdenes de venta</h3>
+              <span class="eo-eyebrow">
+                @if (selectedOrders) {
+                  {{ selectedOrders.orders.length }} de {{ selectedOrders.totalCount }} · {{ selectedOrders.regionName }}
+                } @else {
+                  {{ marketName() }}
+                }
+              </span>
+            </div>
+            @if (loadingOrders) {
+              <ion-spinner name="dots"></ion-spinner>
+            }
+          </header>
 
-          <div class="sheet-toggles">
-            <ion-button expand="block" fill="outline" size="small" [class.is-on]="isFavorite(selectedItem.typeId)" (click)="toggleFavorite(selectedItem)">
-              <ion-icon slot="start" [name]="isFavorite(selectedItem.typeId) ? 'star' : 'star-outline'"></ion-icon>
-              {{ isFavorite(selectedItem.typeId) ? 'En favoritos' : 'Favorito' }}
-            </ion-button>
-            <ion-button expand="block" fill="outline" size="small" [class.is-on]="isInAnalyzer(selectedItem.typeId)" (click)="toggleAnalyzer(selectedItem)">
-              <ion-icon slot="start" [name]="isInAnalyzer(selectedItem.typeId) ? 'trending-up' : 'trending-up-outline'"></ion-icon>
-              {{ isInAnalyzer(selectedItem.typeId) ? 'En analyzer' : 'Analyzer' }}
-            </ion-button>
-          </div>
-        </div>
+          @if (loadingOrders) {
+            <div class="orders-skeleton">
+              <ion-skeleton-text [animated]="true" class="skeleton-row"></ion-skeleton-text>
+              <ion-skeleton-text [animated]="true" class="skeleton-row"></ion-skeleton-text>
+              <ion-skeleton-text [animated]="true" class="skeleton-row"></ion-skeleton-text>
+            </div>
+          } @else if (ordersUnavailable) {
+            <div class="orders-empty">
+              <ion-icon name="cloud-offline-outline"></ion-icon>
+              <p>Sin órdenes guardadas. Conectate a internet una vez para verlas offline.</p>
+            </div>
+          } @else if (selectedOrders && selectedOrders.orders.length === 0) {
+            <div class="orders-empty">
+              <ion-icon name="storefront-outline"></ion-icon>
+              <p>No hay órdenes de venta abiertas.</p>
+              <small>El precio de arriba es el promedio de las últimas 24 h.</small>
+            </div>
+          } @else if (selectedOrders) {
+            <div class="orders-table-head">
+              <span>Precio · u.</span>
+              <span>Estación · vence</span>
+            </div>
+
+            <div class="orders-table">
+              @for (order of selectedOrders.orders; track order.orderId; let i = $index) {
+                <div class="order-row">
+                  <div class="order-amount">
+                    <span class="order-price eo-num">{{ formatIsk(order.price) }}</span>
+                    <span class="order-qty eo-num">{{ order.volumeRemain | number }} u.</span>
+                  </div>
+                  <div class="order-meta">
+                    <span class="order-station">{{ order.locationName }}</span>
+                    <span class="order-exp eo-num" [class.is-soon]="isExpiringSoon(order)">
+                      <ion-icon name="time-outline"></ion-icon>
+                      {{ expiresIn(order) }}
+                    </span>
+                  </div>
+                  <span class="order-rank eo-num">{{ i + 1 }}</span>
+                </div>
+              }
+            </div>
+
+            <div class="orders-foot">
+              <span class="eo-num">{{ selectedOrders.totalVolume | number }} u. en venta</span>
+              <span class="eo-num">{{ selectedOrders.stale ? 'Guardado' : 'Actualizado' }} {{ priceAge(selectedOrders.fetchedAt) }}</span>
+            </div>
+          }
+        </section>
       }
     </ion-content>
   </ng-template>

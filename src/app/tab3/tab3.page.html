@@ -48,7 +48,11 @@
 
             <div class="trend-badge" [class.bullish]="trendVerdict === 'bullish'" [class.bearish]="trendVerdict === 'bearish'" [class.neutral]="trendVerdict === 'neutral'">
               <ion-icon [name]="trendVerdict === 'bullish' ? 'trending-up-outline' : (trendVerdict === 'bearish' ? 'trending-down-outline' : 'remove-outline')"></ion-icon>
-              <span class="eo-num">{{ priceChangePercent >= 0 ? '+' : '' }}{{ priceChangePercent | number:'1.1-2' }}%</span>
+              @if (seriesMissing) {
+                <span class="eo-num">n/d</span>
+              } @else {
+                <span class="eo-num">{{ priceChangePercent >= 0 ? '+' : '' }}{{ priceChangePercent | number:'1.1-2' }}%</span>
+              }
             </div>
           </header>
 
@@ -68,8 +72,12 @@
             }
             @if (!loadingChart && historyUnavailable) {
               <div class="chart-overlay warn">
-                <ion-icon name="cloud-offline-outline"></ion-icon>
-                <span>Sin historial guardado. Conectate a internet una vez para descargarlo.</span>
+                <ion-icon [name]="seriesMissing ? 'analytics-outline' : 'cloud-offline-outline'"></ion-icon>
+                @if (seriesMissing) {
+                  <span>ESI no publica historial diario de este ítem. Abajo tenés el precio actual de mercado.</span>
+                } @else {
+                  <span>Sin historial guardado. Conectate a internet una vez para descargarlo.</span>
+                }
               </div>
             }
             <canvas #trendCanvas></canvas>
@@ -77,8 +85,8 @@
 
           <div class="metrics-row">
             <div class="metric">
-              <span class="eo-eyebrow">Promedio</span>
-              <span class="metric-value current eo-num">{{ historyUnavailable ? '—' : formatIsk(currentAveragePrice) }}</span>
+              <span class="eo-eyebrow">{{ seriesMissing ? 'Precio actual' : 'Promedio' }}</span>
+              <span class="metric-value current eo-num">{{ metricLabel }}</span>
             </div>
             <div class="metric">
               <span class="eo-eyebrow">Máximo</span>

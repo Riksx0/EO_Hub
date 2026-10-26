@@ -25,7 +25,17 @@ describe('Tab3Page', () => {
             analyzer$: of([]),
             favorites$: of([]),
             getItem: () => Promise.resolve(null),
-            getPriceHistory: () => Promise.resolve([]),
+            getPriceHistory: () => Promise.resolve({ points: [], seriesMissing: false }),
+            getMarketPrice: () =>
+              Promise.resolve({
+                typeId: 44992,
+                sellMin: 4713828.95,
+                averagePrice: 4713828.95,
+                lastUpdated: '2026-10-25T12:00:00.000Z',
+                source: 'average',
+                fetchedAt: '2026-10-25T12:00:00.000Z',
+                stale: false,
+              }),
             loadUserData: () => Promise.resolve(),
             toggleAnalyzer: () => undefined,
             toggleFavorite: () => undefined,

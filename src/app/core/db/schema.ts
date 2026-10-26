@@ -9,7 +9,7 @@
  */
 
 export const DB_NAME = 'eohub';
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 5;
 
 export const SCHEMA_V1 = `
 PRAGMA foreign_keys = ON;
@@ -163,4 +163,63 @@ export const SCHEMA_V3 = `
 ALTER TABLE market_cache ADD COLUMN source TEXT NOT NULL DEFAULT 'orders';
 
 INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '3');
+`;
+
+/**
+ * v4 — libro de órdenes de venta (detalle de Mercado).
+ *
+ * Guarda las órdenes más baratas de la región para que el bottom sheet muestre
+ * estación y vencimiento incluso sin red. `market_locations` cachea los nombres
+ * resueltos con `/universe/names/` para no volver a pedirlos.
+ */
+export const SCHEMA_V4 = `
+CREATE TABLE IF NOT EXISTS market_orders (
+  order_id      INTEGER PRIMARY KEY,
+  type_id       INTEGER NOT NULL,
+  region_id     INTEGER NOT NULL,
+  price         REAL NOT NULL,
+  volume_remain INTEGER NOT NULL,
+  volume_total  INTEGER,
+  location_id   INTEGER NOT NULL,
+  location_name TEXT NOT NULL DEFAULT '',
+  issued        TEXT,
+  expires_at    TEXT,
+  fetched_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS market_book_meta (
+  type_id      INTEGER NOT NULL,
+  region_id    INTEGER NOT NULL,
+  total_count  INTEGER NOT NULL DEFAULT 0,
+  total_volume INTEGER NOT NULL DEFAULT 0,
+  fetched_at   TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  PRIMARY KEY (type_id, region_id)
+);
+
+CREATE TABLE IF NOT EXISTS market_locations (
+  location_id INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  fetched_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_orders_type_price ON market_orders (type_id, region_id, price);
+CREATE INDEX IF NOT EXISTS idx_market_book_meta_expiry ON market_book_meta (expires_at);
+
+INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '4');
+`;
+
+/**
+ * v5 — descarta el libro escrito con el vencimiento en horas.
+ *
+ * Un build previo (no publicado) calculó `expires_at` como
+ * `issued + duration * 1 h`, pero ESI expresa `duration` en días: las órdenes
+ * aparecían vencidas. El libro es solo caché, así que se borra y se rearma al
+ * abrir cada ítem.
+ */
+export const SCHEMA_V5 = `
+DELETE FROM market_orders;
+DELETE FROM market_book_meta;
+
+INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '5');
 `;

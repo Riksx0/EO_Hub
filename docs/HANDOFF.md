@@ -3,7 +3,8 @@
 Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 [`plan-local-sqlite.md`](./plan-local-sqlite.md) y [`DECISIONES.md`](./DECISIONES.md).
 
-Última actualización: 2026-10-25 (rediseño visual «Neon Console» verificado en device; falta el hardening de mercado de la Fase 3 y la Fase 5).
+Última actualización: 2026-10-26 (libro de órdenes de venta + PLEX en el mercado global, verificado en device; falta el
+hardening de mercado de la Fase 3 y la Fase 5).
 
 ---
 
@@ -12,14 +13,17 @@ Documento para arrancar el trabajo en una sesión nueva. Leelo junto con
 1. **Rediseño visual «Neon Console»: ✅ hecho y verificado en el RMX5090 (2026-10-25).** Tokens, tipografía bundleada,
    dark-only, 4 tabs, Piloto/Mercado/Analyzer/Cuentas rediseñados, bottom sheet en Mercado, menú de cuenta en el header,
    icono y splash propios. Detalle en «Cambios ya aplicados» y en `DECISIONES.md`.
-2. **Hardening de mercado (Fase 3), lo que sigue**: reintentos con backoff, respetar `Expires` /
+2. **Libro de órdenes de venta + PLEX global: ✅ hecho y verificado en el RMX5090 (2026-10-26).** El detalle de
+   Mercado lista las 60 órdenes de venta más baratas con estación y vencimiento, las acciones (favorito/analyzer)
+   están arriba de la tabla y PLEX usa la región global `19000001` para precio, libro e historial. Detalle abajo.
+3. **Hardening de mercado (Fase 3), lo que sigue**: reintentos con backoff, respetar `Expires` /
    `X-ESI-Error-Limit-Remain`, `User-Agent` propio vía `CapacitorHttp` y (opcional) caché de iconos/render en
    `filesystem` (hoy no está: sin red los íconos no cargan, los precios sí).
-3. **Lint**: `npm run lint` falla con **119 errores preexistentes** (reglas nuevas de angular-eslint 22:
+4. **Lint**: `npm run lint` falla con **119 errores preexistentes** (reglas nuevas de angular-eslint 22:
    `prefer-inject`, `prefer-control-flow`, `no-explicit-any` y a11y en templates). No bloquea build ni tests.
-4. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
+5. **Probar favoritos/analyzer desde la UI** (agregar, matar la app, reabrir): la capa de datos ya está verificada
    a nivel SQL y el catálogo resuelve los nombres; falta la pasada visual completa.
-5. **Idea futura, no implementada**: reemplazar las 4 tabs por un menú desplegable «hamburguesa». Se dejó anotada en
+6. **Idea futura, no implementada**: reemplazar las 4 tabs por un menú desplegable «hamburguesa». Se dejó anotada en
    deuda técnica; no se tocó en esta tanda.
 
 ### Protocolo de contexto (para no re-explicar nada)
@@ -86,6 +90,22 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
 | XAMPP | `D:\xampp` (Apache **no** corre por defecto; `/api` está en `D:\xampp\htdocs\api`) |
 
 ### Cambios ya aplicados
+
+- **Mercado — libro de órdenes de venta y PLEX en el mercado global (2026-10-26)**: al tocar un ítem, el sheet
+  muestra primero las acciones (favorito, analyzer, «Analizar tendencia») y debajo la tabla con las **60 órdenes de
+  venta más baratas** de la región: precio y unidades, estación y «vence en X» (aviso ámbar si caduca en <24 h), más
+  el contador «60 de N» y el total regional. Las órdenes se guardan en SQLite (`market_orders`, `market_book_meta`,
+  `market_locations`; esquema **v4**, rearmado en **v5** porque un build no publicado guardaba el vencimiento en
+  horas) y se cachean 5 min en memoria y en DB con fallback `stale` sin red. Los nombres de estación salen de
+  `POST /universe/names/` (lote, con reintento de a uno si una structure inaccesible tumba el lote) y quedan
+  cacheados. **PLEX** se comercia en la región global `19000001` (no en The Forge): precio, libro e historial diario
+  salen de ahí y la UI dice «Mercado global de PLEX»; el Analyzer ya dibuja su serie real. `duration` de ESI se
+  interpreta en **días** (helper `orderExpiry()`; antes se multiplicaba por horas y todo figuraba «vencida») y los
+  volúmenes de «Venta mínima»/«Compra máxima» suman solo las órdenes **al mejor precio** (en PLEX, con órdenes troll
+  a 0,08 ISK, el total del libro daba 1.005.202.312 u.). **Verificado en el RMX5090**: Tritanium «60 de 65 · The
+  Forge» con estaciones/vencimientos reales; PLEX «60 de 89 · Mercado global de PLEX», venta mín. 4,99 M ISK y compra
+  máx. 4,79 M ISK, con la gráfica del Analyzer en 4,76 M ISK promedio 30 d (+2,06 %). `ng build` limpio y **72 tests**
+  en verde.
 
 - **Rediseño visual «Neon Console» (2026-10-25)**: `src/theme/tokens.scss` + `mixins.scss` son la fuente única de
   color/tipografía/radios; `variables.scss` mapea todos los `--ion-color-*`. Dark-only (se eliminó `initDarkMode()`),
@@ -201,8 +221,8 @@ $env:CHROME_BIN='C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 npm run test:ci
 ```
 
-55 tests: 49 de la capa de datos (7 repositorios + `SqliteService`, con un stub de SQLite, sin celular) y 6 de
-páginas. No necesitan el dispositivo ni el plugin nativo.
+72 tests: 60 de la capa de datos (8 repositorios + `SqliteService` + helpers de tiempo, con un stub de SQLite, sin
+celular) y 12 de páginas/servicios. No necesitan el dispositivo ni el plugin nativo.
 
 ### Cómo levantar el live reload (2 terminales)
 

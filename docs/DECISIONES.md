@@ -7,6 +7,24 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-10-26 — Libro de órdenes de venta, PLEX global y vencimientos en días
+
+- **Detalle de Mercado con libro completo**: al tocar un ítem se muestran las **60 órdenes de venta más baratas** de la
+  región (precio, unidades, estación resuelta por `/universe/names/` y tiempo hasta caducar), con el total real en
+  `market_book_meta` («60 de N»). Antes solo se veía el precio mínimo de Jita 4-4. Motivo: el usuario necesita saber
+  dónde y a qué precio comprar, no un único número. Se guardan en SQLite (esquema **v4**) con TTL 5 min y fallback
+  `stale` sin red; **v5** borra y rearma el libro porque un build no publicado guardaba el vencimiento en horas.
+- **Las acciones van arriba de la tabla** (favorito, analyzer, «Analizar tendencia»). Motivo: son lo primero que se
+  toca al abrir el sheet y abajo quedaban fuera de vista en libros largos.
+- **PLEX usa la región `19000001`** para precio, libro e historial (`regionFor()`), y la UI la rotula «Mercado global de
+  PLEX». Motivo: ESI no publica órdenes de PLEX en The Forge (se comercia por contratos), pero en esa región global hay
+  ~90 ventas, ~900 compras y ~770 días de historial diario. `getPriceHistory()` devuelve `PriceHistoryResult`
+  (`points` + `seriesMissing`) para distinguir «ESI no publica serie» de «no hay datos guardados».
+- **`duration` de ESI son días**, no horas (`orderExpiry()` en `core/util/time.ts`). Motivo: al multiplicar por 24 todas
+  las órdenes aparecían vencidas.
+- **«Venta mínima»/«Compra máxima» suman solo las órdenes al mejor precio**, no todo el libro. Motivo: la región de PLEX
+  tiene órdenes troll de compra a 0,08 ISK con 1e9 unidades y el total daba 1.005.202.312 u.
+
 ## 2026-10-25 — Rediseño visual «Neon Console»
 
 - **Dark-only, un solo acento y tokens propios** (`src/theme/tokens.scss`): fondo `#05070c`, superficie `#0a0f16`,

@@ -37,8 +37,8 @@ import {
 import { EveMarketService } from '../services/eve-market.service';
 import { AuthService } from '../services/auth.service';
 import { CatalogService } from '../core/catalog/catalog.service';
-import { EveItem, MarketPrice } from '../models/eve-market.model';
-import { relativeTime } from '../core/util/time';
+import { EveItem, MarketPrice, SellOrder, SellOrderBook } from '../models/eve-market.model';
+import { relativeTime, timeLeft } from '../core/util/time';
 import { Router } from '@angular/router';
 
 interface GroupNode {
@@ -90,6 +90,10 @@ export class Tab2Page implements OnInit {
   selectedPrice: MarketPrice | null = null;
   loadingPrice: boolean = false;
   priceUnavailable: boolean = false;
+  /** Libro de órdenes de venta de The Forge del ítem abierto. */
+  selectedOrders: SellOrderBook | null = null;
+  loadingOrders: boolean = false;
+  ordersUnavailable: boolean = false;
   /** Bottom sheet con el detalle del ítem seleccionado. */
   detailOpen: boolean = false;
 
@@ -136,6 +140,9 @@ export class Tab2Page implements OnInit {
     this.ensureUserData();
     if (this.selectedItem && this.priceUnavailable) {
       void this.loadSelectedPrice(this.selectedItem, false);
+    }
+    if (this.selectedItem && this.ordersUnavailable) {
+      void this.loadSelectedOrders(this.selectedItem);
     }
   }
 
@@ -250,12 +257,16 @@ export class Tab2Page implements OnInit {
   selectItem(item: EveItem, openSheet = true) {
     this.selectedItem = item;
     this.selectedPrice = null;
+    this.selectedOrders = null;
     this.priceUnavailable = false;
+    this.ordersUnavailable = false;
     this.loadingPrice = true;
+    this.loadingOrders = true;
     this.detailOpen = openSheet;
     this.cdr.detectChanges();
 
     void this.loadSelectedPrice(item, false);
+    void this.loadSelectedOrders(item);
   }
 
   closeDetail() {
@@ -285,6 +296,48 @@ export class Tab2Page implements OnInit {
         this.cdr.detectChanges();
       }
     }
+  }
+
+  private async loadSelectedOrders(item: EveItem) {
+    this.loadingOrders = true;
+    this.ordersUnavailable = false;
+    this.cdr.detectChanges();
+
+    try {
+      const book = await this.marketService.getSellOrders(item.typeId);
+      if (this.selectedItem?.typeId !== item.typeId) {
+        return;
+      }
+      this.selectedOrders = book;
+    } catch {
+      if (this.selectedItem?.typeId !== item.typeId) {
+        return;
+      }
+      this.selectedOrders = null;
+      this.ordersUnavailable = true;
+    } finally {
+      if (this.selectedItem?.typeId === item.typeId) {
+        this.loadingOrders = false;
+        this.cdr.detectChanges();
+      }
+    }
+  }
+
+  /** Nombre del mercado del ítem abierto (PLEX usa el mercado global). */
+  marketName(): string {
+    const typeId = this.selectedItem?.typeId;
+    return typeId && this.marketService.isGlobalMarket(typeId) ? 'Mercado global' : 'The Forge';
+  }
+
+  /** Tiempo hasta que la orden se caduque («12 d 3 h», «20 min»…). */
+  expiresIn(order: SellOrder): string {
+    return timeLeft(order.expiresAt);
+  }
+
+  /** `true` si la orden vence en menos de 24 h (se resalta en la tabla). */
+  isExpiringSoon(order: SellOrder): boolean {
+    const time = Date.parse(order.expiresAt);
+    return !Number.isNaN(time) && time - Date.now() < 24 * 60 * 60 * 1000;
   }
 
   priceAge(iso?: string | null): string {

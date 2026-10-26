@@ -42,6 +42,47 @@ export interface PriceHistoryPoint {
   orderCount: number;
 }
 
+/**
+ * Resultado de la serie histórica.
+ *
+ * `seriesMissing` distingue «ESI no publica historial para este tipo» (PLEX
+ * responde `[]`) de «no hay datos guardados porque nunca hubo red».
+ */
+export interface PriceHistoryResult {
+  points: PriceHistoryPoint[];
+  seriesMissing: boolean;
+}
+
+/** Una orden de venta abierta en la región (The Forge). */
+export interface SellOrder {
+  orderId: number;
+  price: number;
+  volumeRemain: number;
+  locationId: number;
+  locationName: string;
+  /** Vencimiento calculado con `issued + duration` (ISO 8601). */
+  expiresAt: string;
+  issued: string;
+}
+
+/** Libro de órdenes de venta de un tipo, ordenado de más barata a más cara. */
+export interface SellOrderBook {
+  typeId: number;
+  /** Región de la que salieron las órdenes (The Forge o el mercado global de PLEX). */
+  regionId: number;
+  /** Nombre legible de la región para la UI. */
+  regionName: string;
+  /** Las más baratas primero (máximo 60 para no saturar el sheet). */
+  orders: SellOrder[];
+  /** Total de órdenes de venta en la región (puede ser mayor que `orders`). */
+  totalCount: number;
+  /** Unidades totales en venta en la región. */
+  totalVolume: number;
+  fetchedAt: string;
+  /** `true` si el libro viene de SQLite (sin red). */
+  stale: boolean;
+}
+
 export interface UserProfile {
   app_user_id?: number;     // ID numérico en la tabla users de MySQL
   username: string;

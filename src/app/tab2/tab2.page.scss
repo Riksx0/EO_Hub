@@ -494,7 +494,7 @@ ion-modal.item-sheet {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 14px;
+  margin-bottom: 14px;
 
   .primary-action {
     --background: var(--eo-accent);
@@ -531,4 +531,169 @@ ion-modal.item-sheet {
       }
     }
   }
+}
+
+/* Libro de órdenes de venta ---------------------------------------------- */
+
+.orders-block {
+  margin-top: 18px;
+}
+
+.orders-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+
+  h3 {
+    margin: 0 0 2px;
+    font-family: var(--eo-font-display);
+    font-size: var(--eo-fs-md);
+    font-weight: 700;
+    color: var(--eo-text);
+  }
+
+  ion-spinner {
+    width: 18px;
+    height: 18px;
+    color: var(--eo-accent);
+  }
+}
+
+.orders-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .skeleton-row {
+    width: 100%;
+    height: 46px;
+    border-radius: var(--eo-radius-sm);
+  }
+}
+
+.orders-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 14px;
+  text-align: center;
+  @include card;
+  border-style: dashed;
+
+  ion-icon {
+    font-size: 26px;
+    color: var(--eo-text-muted);
+  }
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--eo-text-dim);
+  }
+
+  small {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--eo-text-muted);
+  }
+}
+
+.orders-table-head {
+  display: grid;
+  grid-template-columns: 104px 1fr 20px;
+  gap: 10px;
+  padding: 0 10px 6px;
+  @include eyebrow;
+  font-size: 10px;
+  color: var(--eo-text-muted);
+}
+
+.orders-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-row {
+  display: grid;
+  grid-template-columns: 104px 1fr 20px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--eo-radius-sm);
+
+  &:nth-child(even) {
+    background: var(--eo-surface);
+  }
+
+  .order-amount {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .order-price {
+    @include numeric;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--eo-accent);
+  }
+
+  .order-qty {
+    font-size: 10px;
+    color: var(--eo-text-muted);
+  }
+
+  .order-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .order-station {
+    overflow: hidden;
+    font-size: 11.5px;
+    color: var(--eo-text-dim);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .order-exp {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--eo-text-muted);
+
+    ion-icon {
+      font-size: 11px;
+    }
+
+    &.is-soon {
+      color: var(--eo-warn);
+    }
+  }
+
+  .order-rank {
+    @include numeric;
+    font-size: 10px;
+    color: var(--eo-text-muted);
+    text-align: right;
+  }
+}
+
+.orders-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--eo-border);
+  font-size: 10px;
+  color: var(--eo-text-muted);
 }
