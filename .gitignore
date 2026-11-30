@@ -36,3 +36,12 @@ npm-debug.log*
 
 # SDE crudo (lo descarga scripts/extract-sde.ps1). El asset final sí se commitea.
 /tools/sde/
+
+# Secretos y credenciales (nunca commitear)
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+google-services.json
