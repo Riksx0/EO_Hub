@@ -51,7 +51,7 @@ dispositivo (los tokens, en SecureStorage). El objetivo es publicar en **Play St
    (`0732006…b675`) en `src/environments/`. El portal de EVE **rechaza schemes arbitrarios** (probado con
    `io.github.riksx.eomanager://`): solo acepta `https`, `http://localhost` o un scheme que empiece con `eveauth`.
    Por eso el definitivo es `eveauth-riksx-eohub://callback` y ya no hace falta el redirector estático (ver plan §4).
-   El secret viejo sigue en el historial de git: no es explotable (revocado), pero no hay que reutilizarlo.
+   El secret viejo se eliminó del historial de git (2026-11-30) y además está revocado: no hay que reutilizarlo.
 2. ~~Confirmar el **applicationId** definitivo.~~ ✅ **Definido (2026-10-23):**
 
    | | Valor |

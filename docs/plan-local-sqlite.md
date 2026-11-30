@@ -370,7 +370,7 @@ Búsqueda:
 ## 7. Riesgos y bloqueantes
 
 1. ~~**Secret de EVE commiteado**~~ ✅ Resuelto: se eliminó la app en el portal, el `client_id`/secret viejo quedó
-   revocado. Sigue en el historial de git, pero ya no sirve para nada.
+   revocado. Se eliminó del historial de git (2026-11-30): ya no sirve para nada.
 2. ~~**applicationId de demo**~~ ✅ Definido: `io.github.riksx.eomanager` / `EO Hub`. Falta aplicarlo en el código.
 3. ~~**Callback PKCE**~~ ✅ Resuelto: `eveauth-riksx-eohub://callback` (el portal solo acepta `eveauth*`, `https` o
    `http://localhost`).

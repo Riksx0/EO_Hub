@@ -7,6 +7,13 @@ Para una sesión nueva alcanza con leer las primeras 20 líneas.
 
 ---
 
+## 2026-11-30 — Limpieza del historial para publicar el repositorio
+
+- Se reescribió todo el historial con `git filter-repo`: se reemplazaron el `client_id`/secret viejo de EVE (ya revocado)
+  y los datos de entorno (IPs de LAN, serial adb, rutas con el usuario de Windows), y se normalizaron los emails de autor
+  a `@users.noreply.github.com`. Motivo: el repo pasa a ser público y el historial no debe exponer secretos ni datos
+  personales. El contenido del árbol actual solo cambia en esta documentación.
+
 ## 2026-10-26 — Libro de órdenes de venta, PLEX global y vencimientos en días
 
 - **Detalle de Mercado con libro completo**: al tocar un ítem se muestran las **60 órdenes de venta más baratas** de la
